@@ -3,6 +3,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 namespace CapsuleGeometryUtils {
 
 inline QVector3D rotatedZ90(const QVector3D &vector)
@@ -11,5 +13,7 @@ inline QVector3D rotatedZ90(const QVector3D &vector)
 }
 
 } // namespace CapsuleGeometryUtils
+
+QT_END_NAMESPACE
 
 #endif // CAPSULEGEOMETRYUTILS_P_H

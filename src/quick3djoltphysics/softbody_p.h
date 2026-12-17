@@ -4,8 +4,6 @@
 #include "abstractphysicsnode_p.h"
 #include "softbodysharedsettings.h"
 
-class SoftBodyMeshGeometry;
-
 #include <QtQuick3DJoltPhysics/qtquick3djoltphysicsglobal.h>
 #include <QtQuick3D/private/qquick3dnode_p.h>
 #include <QtQml/QQmlEngine>
@@ -18,6 +16,9 @@ class SoftBodyMeshGeometry;
 #include <QVector3D>
 #include <QQuaternion>
 
+QT_BEGIN_NAMESPACE
+
+class SoftBodyMeshGeometry;
 class Q_QUICK3DJOLTPHYSICS_EXPORT SoftBody : public AbstractPhysicsNode
 {
     Q_OBJECT
@@ -77,7 +78,7 @@ public:
 
     quint32 bodyID() const;
 
-    Q_INVOKABLE QVector3D centerOfMassPosition() const;
+    Q_INVOKABLE QVector3D getCenterOfMassPosition() const;
 
     JPH::Body *joltBody() const { return m_body; }
 
@@ -90,10 +91,9 @@ public:
     Q_INVOKABLE void addForce(const QVector3D &force);
     Q_INVOKABLE void activate();
 
-    Q_INVOKABLE int vertexCount() const;
-    Q_INVOKABLE int closestVertex(const QVector3D &position) const;
-    Q_INVOKABLE QVector3D vertexPosition(int vertexIndex) const;
-    Q_INVOKABLE float vertexInverseMass(int vertexIndex) const;
+    Q_INVOKABLE int getClosestVertex(const QVector3D &position) const;
+    Q_INVOKABLE QVector3D getVertexPosition(int vertexIndex) const;
+    Q_INVOKABLE float getVertexInverseMass(int vertexIndex) const;
     Q_INVOKABLE void setVertexInverseMass(int vertexIndex, float inverseMass);
     
     Q_INVOKABLE void driveVertexToPosition(int vertexIndex, const QVector3D &position, float deltaTime);
@@ -138,5 +138,7 @@ private:
     JPH::Body *m_body = nullptr;
     QSet<SoftBodyMeshGeometry *> m_meshGeometries;
 };
+
+QT_END_NAMESPACE
 
 #endif // SOFTBODY_P_H

@@ -9,6 +9,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/CollisionGroup.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT CollisionGroup : public QObject
 {
     Q_OBJECT
@@ -44,5 +46,7 @@ private:
     quint32 m_subGroupId = ~quint32(0);
     JPH::CollisionGroup m_collisionGroup;
 };
+
+QT_END_NAMESPACE
 
 #endif // COLLISIONGROUP_P_H

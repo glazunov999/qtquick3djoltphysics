@@ -6,6 +6,8 @@
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
+QT_BEGIN_NAMESPACE
+
 AbstractPhysicsBody::AbstractPhysicsBody(QQuick3DNode *parent) : AbstractPhysicsNode(parent)
 {
 }
@@ -45,3 +47,5 @@ void AbstractPhysicsBody::setShape(AbstractShape *shape)
     markJoltObjectDirty();
     emit shapeChanged(m_shape);
 }
+
+QT_END_NAMESPACE

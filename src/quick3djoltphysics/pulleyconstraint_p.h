@@ -12,6 +12,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT PulleyConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -76,7 +78,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT PulleyConstraint : public AbstractTwoBodyPhysi
     Q_PROPERTY(PulleyConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(PulleyConstraint)
 public:
-    explicit PulleyConstraint(QQuick3DNode *parent = nullptr);
+    explicit PulleyConstraint(QObject *parent = nullptr);
     ~PulleyConstraint() override;
 
     PulleyConstraintSettings *settings() const;
@@ -94,5 +96,7 @@ protected:
 private:
     PulleyConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // PULLEYCONSTRAINT_P_H

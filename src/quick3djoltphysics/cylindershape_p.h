@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT CylinderShape : public AbstractShape
 {
     Q_OBJECT
@@ -36,5 +38,7 @@ private:
     float m_height = 1.0f;
     float m_convexRadius = 0.05f;
 };
+
+QT_END_NAMESPACE
 
 #endif // CYLINDERSHAPE_P_H

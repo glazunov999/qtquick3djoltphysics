@@ -3,6 +3,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>
 
+QT_BEGIN_NAMESPACE
+
 EmptyShape::EmptyShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -13,3 +15,5 @@ void EmptyShape::createJoltShape()
 {
     m_joltShape = new JPH::EmptyShape();
 }
+
+QT_END_NAMESPACE

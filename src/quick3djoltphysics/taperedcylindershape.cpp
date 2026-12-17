@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
 
+QT_BEGIN_NAMESPACE
+
 TaperedCylinderShape::TaperedCylinderShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -84,7 +86,8 @@ void TaperedCylinderShape::createJoltShape()
     JPH::TaperedCylinderShapeSettings settings(m_height * 0.5f,
                                                  m_topDiameter * 0.5f,
                                                  m_bottomDiameter * 0.5f,
-                                                 m_convexRadius);
+                                                 m_convexRadius,
+                                                 joltMaterial());
     const JPH::ShapeSettings::ShapeResult result = settings.Create();
     if (result.HasError()) {
         qWarning() << "TaperedCylinderShape: failed to create shape:" << result.GetError().c_str();
@@ -94,3 +97,5 @@ void TaperedCylinderShape::createJoltShape()
     m_joltShape = result.Get();
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

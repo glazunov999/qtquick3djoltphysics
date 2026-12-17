@@ -24,6 +24,22 @@ Section {
 
                 ExpandingSpacer {}
             }
+
+            PropertyLabel {
+                text: qsTr("Enable Debug Draw")
+                tooltip: qsTr("Whether to draw the debug shape of the physics object.")
+            }
+
+            SecondColumnLayout {
+                CheckBox {
+                    text: backendValues.enableDebugDraw.valueToString
+                    backendValue: backendValues.enableDebugDraw
+                    implicitWidth: StudioTheme.Values.twoControlColumnWidth
+                                    + StudioTheme.Values.actionIndicatorWidth
+                }
+
+                ExpandingSpacer {}
+            }
         }
     
 }

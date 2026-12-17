@@ -1,9 +1,9 @@
 #include "gearconstraint_p.h"
 #include "physicsutils_p.h"
 
-#include <QtQuick3D/private/qquick3dobject_p.h>
-
 #include <Jolt/Physics/PhysicsSystem.h>
+
+QT_BEGIN_NAMESPACE
 
 GearConstraintSettings::GearConstraintSettings(QObject *parent)
     : AbstractTwoBodyPhysicsConstraintSettings(parent)
@@ -82,7 +82,7 @@ void GearConstraintSettings::mapToWorld(JPH::TwoBodyConstraintSettings *settings
     mapDirectionToWorld(gear->mHingeAxis2, rotation);
 }
 
-GearConstraint::GearConstraint(QQuick3DNode *parent)
+GearConstraint::GearConstraint(QObject *parent)
     : AbstractTwoBodyPhysicsConstraint(parent)
 {
     setSettings(new GearConstraintSettings(this));
@@ -107,14 +107,14 @@ void GearConstraint::setSettings(GearConstraintSettings *settings)
 
     if (m_settings != nullptr) {
         QObject::connect(m_settings, &AbstractPhysicsConstraintSettings::changed, this,
-                         [this] { updateJoltObject(); });
+                         [this] { markJoltObjectDirty(); });
         QObject::connect(m_settings, &QObject::destroyed, this, [this](QObject *obj) {
             if (m_settings == obj)
                 setSettings(nullptr);
         });
     }
 
-    updateJoltObject();
+    markJoltObjectDirty();
     emit settingsChanged(m_settings);
 }
 
@@ -128,8 +128,13 @@ void GearConstraint::setGear1Constraint(HingeConstraint *constraint)
     if (m_gear1Constraint == constraint)
         return;
 
-    QQuick3DObjectPrivate::attachWatcher(this, &GearConstraint::setGear1Constraint, constraint,
-                                         m_gear1Constraint);
+    if (m_gear1Constraint)
+        m_gear1Constraint->disconnect(this);
+    if (constraint)
+        connect(constraint, &QObject::destroyed, this, [this](QObject *obj) {
+            if (m_gear1Constraint == obj)
+                setGear1Constraint(nullptr);
+        });
     if (m_gear1Body1SignalConnection)
         QObject::disconnect(m_gear1Body1SignalConnection);
     if (m_gear1Body2SignalConnection)
@@ -154,8 +159,13 @@ void GearConstraint::setGear2Constraint(HingeConstraint *constraint)
     if (m_gear2Constraint == constraint)
         return;
 
-    QQuick3DObjectPrivate::attachWatcher(this, &GearConstraint::setGear2Constraint, constraint,
-                                         m_gear2Constraint);
+    if (m_gear2Constraint)
+        m_gear2Constraint->disconnect(this);
+    if (constraint)
+        connect(constraint, &QObject::destroyed, this, [this](QObject *obj) {
+            if (m_gear2Constraint == obj)
+                setGear2Constraint(nullptr);
+        });
     if (m_gear2Body1SignalConnection)
         QObject::disconnect(m_gear2Body1SignalConnection);
     if (m_gear2Body2SignalConnection)
@@ -207,11 +217,10 @@ void GearConstraint::linkGearConstraints()
 
 void GearConstraint::updateJoltObject()
 {
+    cleanup();
+
     if (m_jolt == nullptr || !joltBodiesReady() || m_settings == nullptr)
         return;
-
-    if (m_constraint)
-        m_jolt->RemoveConstraint(m_constraint);
 
     const JPH::Ref<JPH::TwoBodyConstraintSettings> settings =
             m_settings->createJoltTwoBodyConstraintSettings();
@@ -219,3 +228,5 @@ void GearConstraint::updateJoltObject()
     m_jolt->AddConstraint(m_constraint);
     linkGearConstraints();
 }
+
+QT_END_NAMESPACE

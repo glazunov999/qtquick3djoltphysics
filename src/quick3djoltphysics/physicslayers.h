@@ -11,6 +11,8 @@ class BroadPhaseLayerInterface;
 class ObjectVsBroadPhaseLayerFilter;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractObjectLayerPairFilter : public QObject
 {
     Q_OBJECT
@@ -65,5 +67,7 @@ private:
     friend class PhysicsSystem;
     JPH::ObjectVsBroadPhaseLayerFilter *m_impl = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // PHYSICSLAYERS_P_H

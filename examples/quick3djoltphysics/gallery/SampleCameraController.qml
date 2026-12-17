@@ -29,6 +29,7 @@ Item {
 
     property int probeMode: probePick
 
+    property int pickLayer: 1
     property real dragRayLength: 40.0
 
     implicitWidth: parent.width
@@ -309,7 +310,7 @@ Item {
         property bool useMouse: false
 
         property Node marker: null
-        property Node dragConstraint: null
+        property var dragConstraint: null
         property Node dragAnchor: null
 
         property var dragSoftBody: null
@@ -362,7 +363,7 @@ Item {
 
             switch (probeMode) {
             case probePick: {
-                hit = physicsSystem.castRay(start, direction, []);
+                hit = physicsSystem.castRay(start, direction, pickLayer, pickLayer, []);
                 if (hit.body || hit.softBody)
                     marker.position = hit.position;
                 else
@@ -435,13 +436,13 @@ Item {
 
         function startDrag() {
             if (hit.softBody) {
-                var vertexIndex = hit.softBody.closestVertex(hit.position);
+                var vertexIndex = hit.softBody.getClosestVertex(hit.position);
                 if (vertexIndex < 0)
                     return;
 
                 dragSoftBody = hit.softBody;
                 dragVertexIndex = vertexIndex;
-                dragVertexPreviousInverseMass = dragSoftBody.vertexInverseMass(vertexIndex);
+                dragVertexPreviousInverseMass = dragSoftBody.getVertexInverseMass(vertexIndex);
                 dragSoftBody.setVertexInverseMass(vertexIndex, 0);
             } else if (hit.body && hit.body.motionType === Body.Dynamic) {
                 dragAnchor = dragAnchorComponent.createObject(physicsSystem.scene, { position: hit.position })

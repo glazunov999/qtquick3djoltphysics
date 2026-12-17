@@ -1,5 +1,7 @@
 #include "abstractcompoundshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 AbstractCompoundShape::AbstractCompoundShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -28,18 +30,6 @@ QQmlListProperty<AbstractShape> AbstractCompoundShape::shapes()
         AbstractCompoundShape::qmlClearShapes);
 }
 
-int AbstractCompoundShape::shapeCount() const
-{
-    return m_shapes.size();
-}
-
-AbstractShape *AbstractCompoundShape::shapeAt(int index) const
-{
-    if (index < 0 || index >= m_shapes.size())
-        return nullptr;
-    return m_shapes.at(index);
-}
-
 void AbstractCompoundShape::appendShape(AbstractShape *shape)
 {
     if (shape == nullptr)
@@ -56,6 +46,15 @@ void AbstractCompoundShape::appendShape(AbstractShape *shape)
     connect(shape, &AbstractShape::changed, this, [this] {
         handleShapeChange();
     });
+
+    connect(shape, &AbstractShape::transformChanged, this, [this] {
+        handleChildTransformChange();
+    });
+}
+
+void AbstractCompoundShape::handleChildTransformChange()
+{
+    handleShapeChange();
 }
 
 void AbstractCompoundShape::clearShapes()
@@ -91,3 +90,5 @@ void AbstractCompoundShape::qmlClearShapes(QQmlListProperty<AbstractShape> *list
     self->clearShapes();
     self->handleShapeChange();
 }
+
+QT_END_NAMESPACE

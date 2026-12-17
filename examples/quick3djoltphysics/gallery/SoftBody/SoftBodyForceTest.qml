@@ -54,7 +54,7 @@ Item {
             checkActiveEdges: AppSettings.checkActiveEdges
         }
 
-        onBeforeFrameDone: (deltaTime) => applyFluctuatingForce(deltaTime)
+        onFrameDone: (deltaTime) => applyFluctuatingForce(deltaTime)
     }
 
 

@@ -12,6 +12,8 @@ class SoftBodyManifold;
 class SoftBodyContactListener;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractSoftBodyContactListener : public QObject
 {
     Q_OBJECT
@@ -47,5 +49,7 @@ private:
 
     JPH::SoftBodyContactListener *m_impl = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTSOFTBODYCONTACTLISTENER_H

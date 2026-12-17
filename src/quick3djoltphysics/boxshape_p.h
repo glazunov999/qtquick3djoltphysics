@@ -5,6 +5,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT BoxShape : public AbstractShape
 {
     Q_OBJECT
@@ -32,5 +34,7 @@ private:
     QVector3D m_extents = QVector3D(1.0f, 1.0f, 1.0f);
     float m_convexRadius = 0.05f;
 };
+
+QT_END_NAMESPACE
 
 #endif // BOXSHAPE_P_H

@@ -92,6 +92,10 @@ Item {
             file: "General/ContactListenerTest.qml"
         }
         ListElement {
+            name: "Conveyor Belt"
+            file: "General/ConveyorBeltTest.qml"
+        }
+        ListElement {
             name: "Sensor"
             file: "General/SensorTest.qml"
         }
@@ -317,6 +321,26 @@ Item {
         }
     }
 
+    ListModel {
+        id: waterModel
+        ListElement {
+            name: "Water"
+            file: "Water/WaterTest.qml"
+        }
+    }
+
+    ListModel {
+        id: vehicleModel
+        ListElement {
+            name: "Vehicle Constraint"
+            file: "Vehicle/VehicleConstraintTest.qml"
+        }
+        ListElement {
+            name: "Motorcycle"
+            file: "Vehicle/MotorcycleTest.qml"
+        }
+    }
+
     readonly property var listModels: [
         generalModel,
         shapesModel,
@@ -324,7 +348,9 @@ Item {
         constraintsModel,
         characterModel,
         rigModel,
-        softBodyModel
+        softBodyModel,
+        waterModel,
+        vehicleModel
     ]
     readonly property int maxListItemCount: maxListModelCount(listModels)
     readonly property real listsWidth: listModels.length * listItemWidth

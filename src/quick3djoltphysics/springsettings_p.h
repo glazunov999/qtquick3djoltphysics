@@ -7,6 +7,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Constraints/SpringSettings.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT SpringSettings : public QObject
 {
     Q_OBJECT
@@ -51,5 +53,7 @@ private:
     float m_stiffness = 0.0f;
     float m_damping = 0.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // SPRINGSETTINGS_P_H

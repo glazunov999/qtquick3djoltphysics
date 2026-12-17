@@ -1,14 +1,18 @@
 #include "triangleresult_p.h"
 
+QT_BEGIN_NAMESPACE
+
 TriangleResult::TriangleResult() = default;
 
 TriangleResult::TriangleResult(const QVector3D &v0, const QVector3D &v1, const QVector3D &v2,
-                               AbstractPhysicsBody *body, SoftBody *softBody)
+                               AbstractPhysicsBody *body, SoftBody *softBody,
+                               AbstractPhysicsMaterial *material)
     : m_vertex0(v0)
     , m_vertex1(v1)
     , m_vertex2(v2)
     , m_body(body)
     , m_softBody(softBody)
+    , m_material(material)
 {
 }
 
@@ -36,3 +40,10 @@ SoftBody *TriangleResult::softBody() const
 {
     return m_softBody;
 }
+
+AbstractPhysicsMaterial *TriangleResult::material() const
+{
+    return m_material;
+}
+
+QT_END_NAMESPACE

@@ -3,6 +3,8 @@
 
 #include "abstractcompoundshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT StaticCompoundShape : public AbstractCompoundShape
 {
     Q_OBJECT
@@ -14,5 +16,7 @@ public:
 protected:
     void createJoltShape() override;
 };
+
+QT_END_NAMESPACE
 
 #endif // STATICCOMPOUNDSHAPE_P_H

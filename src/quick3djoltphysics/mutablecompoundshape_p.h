@@ -3,6 +3,8 @@
 
 #include "abstractcompoundshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT MutableCompoundShape : public AbstractCompoundShape
 {
     Q_OBJECT
@@ -17,9 +19,12 @@ public:
 
 protected:
     void createJoltShape() override;
+    void handleChildTransformChange() override;
 
 private:
     void notifyBodyShapeChanged(const QVector3D &previousCenterOfMass, bool updateMassProperties);
 };
+
+QT_END_NAMESPACE
 
 #endif // MUTABLECOMPOUNDSHAPE_P_H

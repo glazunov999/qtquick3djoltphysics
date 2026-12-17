@@ -8,6 +8,8 @@
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Body/Body.h>
 
+QT_BEGIN_NAMESPACE
+
 static inline AbstractCharacterContactListener::CharacterContactSettings toCharacterContactSettings(const JPH::CharacterContactSettings &ioSettings)
 {
     AbstractCharacterContactListener::CharacterContactSettings settings;
@@ -28,8 +30,10 @@ static inline AbstractCharacterContactListener::Contact toBodyContact(const JPH:
 {
     AbstractCharacterContactListener::Contact contact;
     contact.bodyID2 = inContact.mBodyB.GetIndexAndSequenceNumber();
+    contact.subShapeID2 = inContact.mSubShapeIDB.GetValue();
     contact.contactPosition = PhysicsUtils::toQtType(inContact.mPosition);
     contact.contactNormal = PhysicsUtils::toQtType(inContact.mContactNormal);
+    contact.isSensor = inContact.mIsSensorB;
     return contact;
 }
 
@@ -42,6 +46,7 @@ static inline AbstractCharacterContactListener::Contact toCharacterContact(const
 
     AbstractCharacterContactListener::Contact contact;
     contact.bodyID2 = otherCharacter->bodyID();
+    contact.subShapeID2 = inContact.mSubShapeIDB.GetValue();
     contact.contactPosition = PhysicsUtils::toQtType(inContact.mPosition);
     contact.contactNormal = PhysicsUtils::toQtType(inContact.mContactNormal);
     return contact;
@@ -65,12 +70,23 @@ public:
         ioAngularVelocity = PhysicsUtils::toJoltType(angularVelocity);
     }
 
+    bool OnContactValidate(const JPH::CharacterVirtual *inCharacter, const JPH::CharacterContact &inContact) override
+    {
+        Q_UNUSED(inCharacter);
+
+        auto contact = toBodyContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        return m_d->onContactValidate(contact);
+    }
+
     void OnContactAdded(const JPH::CharacterVirtual *inCharacter, const JPH::CharacterContact &inContact, JPH::CharacterContactSettings &ioSettings) override
     {
         Q_UNUSED(inCharacter);
 
         auto settings = toCharacterContactSettings(ioSettings);
-        m_d->onContactAdded(toBodyContact(inContact), settings);
+        auto contact = toBodyContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        m_d->onContactAdded(contact, settings);
         ioSettings = toJoltCharacterContactSettings(settings);
     }
 
@@ -79,23 +95,24 @@ public:
         Q_UNUSED(inCharacter);
 
         auto settings = toCharacterContactSettings(ioSettings);
-        m_d->onContactAdded(toBodyContact(inContact), settings);
+        auto contact = toBodyContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        m_d->onContactAdded(contact, settings);
         ioSettings = toJoltCharacterContactSettings(settings);
     }
 
     void OnContactSolve(const JPH::CharacterVirtual *inCharacter, const JPH::BodyID &inBodyID2, const JPH::SubShapeID &inSubShapeID2, JPH::RVec3Arg inContactPosition, JPH::Vec3Arg inContactNormal, JPH::Vec3Arg inContactVelocity, const JPH::PhysicsMaterial *inContactMaterial, JPH::Vec3Arg inCharacterVelocity, JPH::Vec3 &ioNewCharacterVelocity) override
     {
-        Q_UNUSED(inContactMaterial);
-        Q_UNUSED(inSubShapeID2);
-
         const bool isSlopeTooSteep = inCharacter->IsSlopeTooSteep(inContactNormal);
 
         auto newCharacterVelocity = PhysicsUtils::toQtType(ioNewCharacterVelocity);
 
         AbstractCharacterContactListener::Contact contact;
         contact.bodyID2 = inBodyID2.GetIndexAndSequenceNumber();
+        contact.subShapeID2 = inSubShapeID2.GetValue();
         contact.contactPosition = PhysicsUtils::toQtType(inContactPosition);
         contact.contactNormal = PhysicsUtils::toQtType(inContactNormal);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContactMaterial);
 
         m_d->onContactSolve(contact,
                             PhysicsUtils::toQtType(inContactVelocity),
@@ -106,12 +123,23 @@ public:
         ioNewCharacterVelocity = PhysicsUtils::toJoltType(newCharacterVelocity);
     }
 
+    bool OnCharacterContactValidate(const JPH::CharacterVirtual *inCharacter, const JPH::CharacterContact &inContact) override
+    {
+        Q_UNUSED(inCharacter);
+
+        auto contact = toCharacterContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        return m_d->onCharacterContactValidate(contact);
+    }
+
     void OnCharacterContactAdded(const JPH::CharacterVirtual *inCharacter, const JPH::CharacterContact &inContact, JPH::CharacterContactSettings &ioSettings) override
     {
         Q_UNUSED(inCharacter);
 
         auto settings = toCharacterContactSettings(ioSettings);
-        m_d->onCharacterContactAdded(toCharacterContact(inContact), settings);
+        auto contact = toCharacterContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        m_d->onCharacterContactAdded(contact, settings);
         ioSettings = toJoltCharacterContactSettings(settings);
     }
 
@@ -120,15 +148,15 @@ public:
         Q_UNUSED(inCharacter);
 
         auto settings = toCharacterContactSettings(ioSettings);
-        m_d->onCharacterContactAdded(toCharacterContact(inContact), settings);
+        auto contact = toCharacterContact(inContact);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContact.mMaterial);
+        m_d->onCharacterContactAdded(contact, settings);
         ioSettings = toJoltCharacterContactSettings(settings);
     }
 
     void OnCharacterContactSolve(const JPH::CharacterVirtual *inCharacter, const JPH::CharacterVirtual *inOtherCharacter, const JPH::SubShapeID &inSubShapeID2, JPH::RVec3Arg inContactPosition, JPH::Vec3Arg inContactNormal, JPH::Vec3Arg inContactVelocity, const JPH::PhysicsMaterial *inContactMaterial, JPH::Vec3Arg inCharacterVelocity, JPH::Vec3 &ioNewCharacterVelocity) override
     {
         Q_UNUSED(inCharacter);
-        Q_UNUSED(inContactMaterial);
-        Q_UNUSED(inSubShapeID2);
 
         auto newCharacterVelocity = PhysicsUtils::toQtType(ioNewCharacterVelocity);
 
@@ -137,8 +165,10 @@ public:
 
         AbstractCharacterContactListener::Contact contact;
         contact.bodyID2 = otherCharacter->bodyID();
+        contact.subShapeID2 = inSubShapeID2.GetValue();
         contact.contactPosition = PhysicsUtils::toQtType(inContactPosition);
         contact.contactNormal = PhysicsUtils::toQtType(inContactNormal);
+        contact.material = AbstractPhysicsMaterial::fromJolt(inContactMaterial);
 
         m_d->onCharacterContactSolve(contact,
                                      PhysicsUtils::toQtType(inContactVelocity),
@@ -164,6 +194,18 @@ AbstractCharacterContactListener::~AbstractCharacterContactListener()
     m_impl = nullptr;
 }
 
+bool AbstractCharacterContactListener::onContactValidate(const Contact &contact)
+{
+    Q_UNUSED(contact);
+    return true;
+}
+
+bool AbstractCharacterContactListener::onCharacterContactValidate(const Contact &contact)
+{
+    Q_UNUSED(contact);
+    return true;
+}
+
 void AbstractCharacterContactListener::registerContact(const Contact &contact)
 {
     QMutexLocker locker(&m_mutex);
@@ -174,3 +216,5 @@ JPH::CharacterContactListener *AbstractCharacterContactListener::getJoltCharacte
 {
     return m_impl;
 }
+
+QT_END_NAMESPACE

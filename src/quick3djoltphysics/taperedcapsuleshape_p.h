@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT TaperedCapsuleShape : public AbstractShape
 {
     Q_OBJECT
@@ -36,5 +38,7 @@ private:
     float m_topDiameter = 1.0f;
     float m_bottomDiameter = 1.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // TAPEREDCAPSULESHAPE_P_H

@@ -9,6 +9,8 @@
 
 #include <cfloat>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT MotorSettings : public QObject
 {
     Q_OBJECT
@@ -77,5 +79,7 @@ private:
     float m_minTorqueLimit = -FLT_MAX;
     float m_maxTorqueLimit = FLT_MAX;
 };
+
+QT_END_NAMESPACE
 
 #endif // MOTORSETTINGS_P_H

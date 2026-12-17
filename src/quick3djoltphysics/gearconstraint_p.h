@@ -13,6 +13,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT GearConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -55,7 +57,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT GearConstraint : public AbstractTwoBodyPhysics
     Q_PROPERTY(HingeConstraint *gear2Constraint READ gear2Constraint WRITE setGear2Constraint NOTIFY gear2ConstraintChanged)
     QML_NAMED_ELEMENT(GearConstraint)
 public:
-    explicit GearConstraint(QQuick3DNode *parent = nullptr);
+    explicit GearConstraint(QObject *parent = nullptr);
     ~GearConstraint() override;
 
     GearConstraintSettings *settings() const;
@@ -90,5 +92,7 @@ private:
     QMetaObject::Connection m_gear2Body1SignalConnection;
     QMetaObject::Connection m_gear2Body2SignalConnection;
 };
+
+QT_END_NAMESPACE
 
 #endif // GEARCONSTRAINT_P_H

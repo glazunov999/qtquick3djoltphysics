@@ -30,7 +30,7 @@ Item {
         objectLayerPairFilter: ExampleObjectLayerPairFilter {}
         broadPhaseLayer: ExampleBroadPhaseLayer {}
         objectVsBroadPhaseLayerFilter: ExampleObjectVsBroadPhaseLayerFilter {}
-        onBeforeFrameDone: deltaTime => prePhysicsUpdate(deltaTime)
+        onFrameDone: deltaTime => prePhysicsUpdate(deltaTime)
         settings: PhysicsSettings {
             numVelocitySteps: Math.round(AppSettings.numVelocitySteps)
             numPositionSteps: Math.round(AppSettings.numPositionSteps)
@@ -85,10 +85,10 @@ Item {
 
         for (let i = 0; i < mutableBodies.length; ++i) {
             const entry = mutableBodies[i]
-            const count = entry.compound.shapeCount()
+            const count = entry.compound.shapes.length
 
             for (let j = 0; j < count; ++j) {
-                const sub = entry.compound.shapeAt(j)
+                const sub = entry.compound.shapes[j]
                 const sign = j % 2 === 0 ? 1.0 : -1.0
                 sub.eulerRotation = Qt.vector3d(sub.eulerRotation.x + sign * deltaAngle,
                                                 sub.eulerRotation.y,

@@ -26,6 +26,38 @@ Section {
                 ExpandingSpacer {}
             }
             PropertyLabel {
+                text: qsTr("Disable Overlapping Part Collisions")
+                tooltip: qsTr("Disable Overlapping Part Collisions")
+            }
+
+            SecondColumnLayout {
+                CheckBox {
+                    text: backendValues.disableOverlappingPartCollisions.valueToString
+                    backendValue: backendValues.disableOverlappingPartCollisions
+                    implicitWidth: StudioTheme.Values.twoControlColumnWidth
+                                    + StudioTheme.Values.actionIndicatorWidth
+                }
+
+                ExpandingSpacer {}
+            }
+            PropertyLabel {
+                text: qsTr("Min Part Separation")
+                tooltip: qsTr("Min Part Separation")
+            }
+
+            SecondColumnLayout {
+                SpinBox {
+                    minimumValue: 0
+                    maximumValue: 9999999
+                    decimals: 3
+                    backendValue: backendValues.minPartSeparation
+                    implicitWidth: StudioTheme.Values.singleControlColumnWidth
+                                    + StudioTheme.Values.actionIndicatorWidth
+                }
+
+                ExpandingSpacer {}
+            }
+            PropertyLabel {
                 text: qsTr("Simulation Enabled")
                 tooltip: qsTr("Simulation Enabled")
             }

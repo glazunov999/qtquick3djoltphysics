@@ -8,6 +8,8 @@
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Physics/Collision/GroupFilterTable.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT GroupFilterTable : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
@@ -39,5 +41,7 @@ private:
     quint32 m_numSubGroups = 0;
     JPH::Ref<JPH::GroupFilterTable> m_groupFilterTable = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // GROUPFILTERTABLE_P_H

@@ -1,11 +1,11 @@
 #include "rackandpinionconstraint_p.h"
 #include "physicsutils_p.h"
 
-#include <QtQuick3D/private/qquick3dobject_p.h>
-
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <QtMath>
+
+QT_BEGIN_NAMESPACE
 
 RackAndPinionConstraintSettings::RackAndPinionConstraintSettings(QObject *parent)
     : AbstractTwoBodyPhysicsConstraintSettings(parent)
@@ -84,7 +84,7 @@ void RackAndPinionConstraintSettings::mapToWorld(JPH::TwoBodyConstraintSettings 
     mapDirectionToWorld(rackAndPinion->mSliderAxis, rotation);
 }
 
-RackAndPinionConstraint::RackAndPinionConstraint(QQuick3DNode *parent)
+RackAndPinionConstraint::RackAndPinionConstraint(QObject *parent)
     : AbstractTwoBodyPhysicsConstraint(parent)
 {
     setSettings(new RackAndPinionConstraintSettings(this));
@@ -109,14 +109,14 @@ void RackAndPinionConstraint::setSettings(RackAndPinionConstraintSettings *setti
 
     if (m_settings != nullptr) {
         QObject::connect(m_settings, &AbstractPhysicsConstraintSettings::changed, this,
-                         [this] { updateJoltObject(); });
+                         [this] { markJoltObjectDirty(); });
         QObject::connect(m_settings, &QObject::destroyed, this, [this](QObject *obj) {
             if (m_settings == obj)
                 setSettings(nullptr);
         });
     }
 
-    updateJoltObject();
+    markJoltObjectDirty();
     emit settingsChanged(m_settings);
 }
 
@@ -130,8 +130,13 @@ void RackAndPinionConstraint::setPinionConstraint(HingeConstraint *constraint)
     if (m_pinionConstraint == constraint)
         return;
 
-    QQuick3DObjectPrivate::attachWatcher(this, &RackAndPinionConstraint::setPinionConstraint,
-                                         constraint, m_pinionConstraint);
+    if (m_pinionConstraint)
+        m_pinionConstraint->disconnect(this);
+    if (constraint)
+        connect(constraint, &QObject::destroyed, this, [this](QObject *obj) {
+            if (m_pinionConstraint == obj)
+                setPinionConstraint(nullptr);
+        });
     if (m_pinionBody1SignalConnection)
         QObject::disconnect(m_pinionBody1SignalConnection);
     if (m_pinionBody2SignalConnection)
@@ -157,8 +162,13 @@ void RackAndPinionConstraint::setRackConstraint(SliderConstraint *constraint)
     if (m_rackConstraint == constraint)
         return;
 
-    QQuick3DObjectPrivate::attachWatcher(this, &RackAndPinionConstraint::setRackConstraint,
-                                         constraint, m_rackConstraint);
+    if (m_rackConstraint)
+        m_rackConstraint->disconnect(this);
+    if (constraint)
+        connect(constraint, &QObject::destroyed, this, [this](QObject *obj) {
+            if (m_rackConstraint == obj)
+                setRackConstraint(nullptr);
+        });
     if (m_rackBody1SignalConnection)
         QObject::disconnect(m_rackBody1SignalConnection);
     if (m_rackBody2SignalConnection)
@@ -180,7 +190,7 @@ float RackAndPinionConstraint::getTotalLambda() const
     return static_cast<const JPH::RackAndPinionConstraint *>(m_constraint)->GetTotalLambda();
 }
 
-float RackAndPinionConstraint::ratioFromTeeth(int rackNumTeeth, float rackLength, int pinionNumTeeth)
+float RackAndPinionConstraint::getRatioFromTeeth(int rackNumTeeth, float rackLength, int pinionNumTeeth)
 {
     if (pinionNumTeeth <= 0 || rackLength <= 0.0f)
         return 1.0f;
@@ -235,11 +245,10 @@ void RackAndPinionConstraint::linkRackAndPinionConstraints()
 
 void RackAndPinionConstraint::updateJoltObject()
 {
+    cleanup();
+
     if (m_jolt == nullptr || !joltBodiesReady() || m_settings == nullptr)
         return;
-
-    if (m_constraint)
-        m_jolt->RemoveConstraint(m_constraint);
 
     const JPH::Ref<JPH::TwoBodyConstraintSettings> settings =
             m_settings->createJoltTwoBodyConstraintSettings();
@@ -247,3 +256,5 @@ void RackAndPinionConstraint::updateJoltObject()
     m_jolt->AddConstraint(m_constraint);
     linkRackAndPinionConstraints();
 }
+
+QT_END_NAMESPACE

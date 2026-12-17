@@ -13,6 +13,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT DistanceConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -65,7 +67,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT DistanceConstraint : public AbstractTwoBodyPhy
     Q_PROPERTY(DistanceConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(DistanceConstraint)
 public:
-    explicit DistanceConstraint(QQuick3DNode *parent = nullptr);
+    explicit DistanceConstraint(QObject *parent = nullptr);
     ~DistanceConstraint() override;
 
     DistanceConstraintSettings *settings() const;
@@ -80,5 +82,7 @@ protected:
 private:
     DistanceConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // DISTANCECONSTRAINT_P_H

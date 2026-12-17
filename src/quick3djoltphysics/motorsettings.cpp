@@ -1,5 +1,7 @@
 #include "motorsettings_p.h"
 
+QT_BEGIN_NAMESPACE
+
 MotorSettings::MotorSettings(QObject *parent) : QObject(parent)
 {
 }
@@ -144,3 +146,5 @@ JPH::MotorSettings MotorSettings::getJoltMotorSettings() const
     ms.mMaxTorqueLimit = m_maxTorqueLimit;
     return ms;
 }
+
+QT_END_NAMESPACE

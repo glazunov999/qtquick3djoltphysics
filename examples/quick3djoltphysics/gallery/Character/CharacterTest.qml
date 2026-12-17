@@ -84,8 +84,10 @@ Item {
         objectLayerPairFilter: ExampleObjectLayerPairFilter {}
         broadPhaseLayer: ExampleBroadPhaseLayer {}
         objectVsBroadPhaseLayerFilter: ExampleObjectVsBroadPhaseLayerFilter {}
-        onBeforeFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
-        onFrameDone: (deltaTime) => postPhysicsUpdate(deltaTime)
+        onFrameDone: (deltaTime) => {
+            character.postSimulation(collisionTolerance)
+            prePhysicsUpdate(deltaTime)
+        }
         settings: PhysicsSettings {
             numVelocitySteps: Math.round(AppSettings.numVelocitySteps)
             numPositionSteps: Math.round(AppSettings.numPositionSteps)
@@ -169,10 +171,6 @@ Item {
 
         horizontalVelText.text = "Horizontal Vel: " + horizontalVelocity.length().toFixed(2) + " m/s";
         verticalVelText.text = "Vertical Vel: " + characterVelocity.y.toFixed(2) + " m/s"
-    }
-
-    function postPhysicsUpdate(frameDelta) {
-        character.postSimulation(collisionTolerance);
     }
 
     SampleCharacterCameraController {

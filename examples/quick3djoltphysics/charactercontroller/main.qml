@@ -163,7 +163,7 @@ Window {
 
     Connections {
         target: physicsSystem
-        function onBeforeFrameDone(frameDelta) {
+        function onFrameDone(frameDelta) {
             handleInput(frameDelta);
 
             character.extendedUpdate(frameDelta,

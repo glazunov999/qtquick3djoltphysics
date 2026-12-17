@@ -14,6 +14,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT RackAndPinionConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -56,7 +58,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT RackAndPinionConstraint : public AbstractTwoBo
     Q_PROPERTY(SliderConstraint *rackConstraint READ rackConstraint WRITE setRackConstraint NOTIFY rackConstraintChanged)
     QML_NAMED_ELEMENT(RackAndPinionConstraint)
 public:
-    explicit RackAndPinionConstraint(QQuick3DNode *parent = nullptr);
+    explicit RackAndPinionConstraint(QObject *parent = nullptr);
     ~RackAndPinionConstraint() override;
 
     RackAndPinionConstraintSettings *settings() const;
@@ -70,7 +72,7 @@ public:
 
     Q_INVOKABLE float getTotalLambda() const;
 
-    Q_INVOKABLE static float ratioFromTeeth(int rackNumTeeth, float rackLength, int pinionNumTeeth);
+    Q_INVOKABLE static float getRatioFromTeeth(int rackNumTeeth, float rackLength, int pinionNumTeeth);
 
 signals:
     void settingsChanged(RackAndPinionConstraintSettings *settings);
@@ -95,5 +97,7 @@ private:
     QMetaObject::Connection m_rackBody1SignalConnection;
     QMetaObject::Connection m_rackBody2SignalConnection;
 };
+
+QT_END_NAMESPACE
 
 #endif // RACKANDPINIONCONSTRAINT_P_H

@@ -9,6 +9,8 @@
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Physics/Constraints/PathConstraintPath.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT PathConstraintPathBase : public QObject
 {
     Q_OBJECT
@@ -33,5 +35,7 @@ signals:
 protected:
     bool m_isLooping = false;
 };
+
+QT_END_NAMESPACE
 
 #endif // PATHCONSTRAINTPATH_P_H

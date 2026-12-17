@@ -1,5 +1,7 @@
 #include "groupfiltertable_p.h"
 
+QT_BEGIN_NAMESPACE
+
 GroupFilterTable::GroupFilterTable(QObject *parent) : QObject(parent)
 {
 }
@@ -65,3 +67,5 @@ JPH::Ref<JPH::GroupFilterTable> GroupFilterTable::getJoltGroupFilterTable() cons
 {
     return m_groupFilterTable;
 }
+
+QT_END_NAMESPACE

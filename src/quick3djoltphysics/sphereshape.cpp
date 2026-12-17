@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 SphereShape::SphereShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -33,3 +35,5 @@ void SphereShape::createJoltShape()
     m_joltShape = new JPH::SphereShape(m_diameter * 0.5f);
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

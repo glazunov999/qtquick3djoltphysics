@@ -20,6 +20,7 @@ public:
 private:
     QPointF m_lastMousePos;
     QPointF m_grabMousePos;
+    QQuickWindow *m_window = nullptr;
 };
 
 #endif // MOUSEHANDLER_H

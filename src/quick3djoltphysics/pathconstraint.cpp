@@ -1,9 +1,9 @@
 #include "pathconstraint_p.h"
 #include "physicsutils_p.h"
 
-#include <QtQuick3D/private/qquick3dobject_p.h>
-
 #include <Jolt/Physics/PhysicsSystem.h>
+
+QT_BEGIN_NAMESPACE
 
 PathConstraintSettings::PathConstraintSettings(QObject *parent)
     : AbstractTwoBodyPhysicsConstraintSettings(parent)
@@ -163,7 +163,7 @@ void PathConstraintSettings::mapToWorld(JPH::TwoBodyConstraintSettings *settings
     Q_UNUSED(localFrame);
 }
 
-PathConstraint::PathConstraint(QQuick3DNode *parent)
+PathConstraint::PathConstraint(QObject *parent)
     : AbstractTwoBodyPhysicsConstraint(parent)
 {
     setSettings(new PathConstraintSettings(this));
@@ -188,14 +188,14 @@ void PathConstraint::setSettings(PathConstraintSettings *settings)
 
     if (m_settings != nullptr) {
         QObject::connect(m_settings, &AbstractPhysicsConstraintSettings::changed, this,
-                         [this] { updateJoltObject(); });
+                         [this] { markJoltObjectDirty(); });
         QObject::connect(m_settings, &QObject::destroyed, this, [this](QObject *obj) {
             if (m_settings == obj)
                 setSettings(nullptr);
         });
     }
 
-    updateJoltObject();
+    markJoltObjectDirty();
     emit settingsChanged(m_settings);
 }
 
@@ -294,33 +294,19 @@ void PathConstraint::applyRuntimeMotorState()
 
 void PathConstraint::updateJoltObject()
 {
+    cleanup();
+
     if (m_jolt == nullptr || !joltBodiesReady() || m_settings == nullptr)
         return;
 
     PathConstraintPathBase *path = m_settings->path();
-    if (!path) {
-        if (m_constraint) {
-            m_jolt->RemoveConstraint(m_constraint);
-            m_constraint = nullptr;
-        }
+    if (!path || path->pointCount() < 2)
         return;
-    }
-
-    if (path->pointCount() < 2) {
-        if (m_constraint) {
-            m_jolt->RemoveConstraint(m_constraint);
-            m_constraint = nullptr;
-        }
-        return;
-    }
 
     if (!path->createJoltPath()) {
         qWarning() << "PathConstraint: failed to create Jolt path";
         return;
     }
-
-    if (m_constraint)
-        m_jolt->RemoveConstraint(m_constraint);
 
     const JPH::Ref<JPH::TwoBodyConstraintSettings> settings =
             m_settings->createJoltTwoBodyConstraintSettings();
@@ -329,3 +315,5 @@ void PathConstraint::updateJoltObject()
 
     applyRuntimeMotorState();
 }
+
+QT_END_NAMESPACE

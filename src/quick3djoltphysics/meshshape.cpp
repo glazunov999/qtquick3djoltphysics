@@ -10,9 +10,13 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/DecoratedShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
+#include <Jolt/Physics/Collision/Shape/SubShapeID.h>
 
 #include <QDebug>
+
+QT_BEGIN_NAMESPACE
 
 static QQuick3DGeometry::Attribute
 attributeBySemantic(const QQuick3DGeometry *geometry,
@@ -28,12 +32,187 @@ attributeBySemantic(const QQuick3DGeometry *geometry,
     return QQuick3DGeometry::Attribute();
 }
 
+static bool findAttribute(const QQuick3DGeometry *geometry,
+                          QQuick3DGeometry::Attribute::Semantic semantic,
+                          QQuick3DGeometry::Attribute *out)
+{
+    for (int i = 0; i < geometry->attributeCount(); i++) {
+        const auto attr = geometry->attribute(i);
+        if (attr.semantic == semantic) {
+            *out = attr;
+            return true;
+        }
+    }
+    return false;
+}
+
+static std::optional<QVector3D> barycentric(const QVector3D &p0, const QVector3D &p1,
+                                            const QVector3D &p2, const QVector3D &p)
+{
+    const QVector3D v0 = p1 - p0;
+    const QVector3D v1 = p2 - p0;
+    const QVector3D v2 = p - p0;
+    const float d00 = QVector3D::dotProduct(v0, v0);
+    const float d01 = QVector3D::dotProduct(v0, v1);
+    const float d11 = QVector3D::dotProduct(v1, v1);
+    const float d20 = QVector3D::dotProduct(v2, v0);
+    const float d21 = QVector3D::dotProduct(v2, v1);
+    const float denom = d00 * d11 - d01 * d01;
+    if (qFuzzyIsNull(denom))
+        return std::nullopt;
+    const float v = (d11 * d20 - d01 * d21) / denom;
+    const float w = (d00 * d21 - d01 * d20) / denom;
+    return QVector3D(1.0f - v - w, v, w);
+}
+
+static const char *ssgAttributeName(QQuick3DGeometry::Attribute::Semantic semantic)
+{
+    switch (semantic) {
+    case QQuick3DGeometry::Attribute::PositionSemantic:
+        return QSSGMesh::MeshInternal::getPositionAttrName();
+    case QQuick3DGeometry::Attribute::NormalSemantic:
+        return QSSGMesh::MeshInternal::getNormalAttrName();
+    case QQuick3DGeometry::Attribute::TexCoord0Semantic:
+        return QSSGMesh::MeshInternal::getUV0AttrName();
+    case QQuick3DGeometry::Attribute::TexCoord1Semantic:
+        return QSSGMesh::MeshInternal::getUV1AttrName();
+    case QQuick3DGeometry::Attribute::TangentSemantic:
+        return QSSGMesh::MeshInternal::getTexTanAttrName();
+    case QQuick3DGeometry::Attribute::BinormalSemantic:
+        return QSSGMesh::MeshInternal::getTexBinormalAttrName();
+    case QQuick3DGeometry::Attribute::JointSemantic:
+        return QSSGMesh::MeshInternal::getJointAttrName();
+    case QQuick3DGeometry::Attribute::WeightSemantic:
+        return QSSGMesh::MeshInternal::getWeightAttrName();
+    case QQuick3DGeometry::Attribute::ColorSemantic:
+        return QSSGMesh::MeshInternal::getColorAttrName();
+    default:
+        return nullptr;
+    }
+}
+
+static int geometryComponentCount(QQuick3DGeometry::Attribute::Semantic semantic)
+{
+    switch (semantic) {
+    case QQuick3DGeometry::Attribute::TexCoord0Semantic:
+    case QQuick3DGeometry::Attribute::TexCoord1Semantic:
+        return 2;
+    case QQuick3DGeometry::Attribute::JointSemantic:
+    case QQuick3DGeometry::Attribute::WeightSemantic:
+    case QQuick3DGeometry::Attribute::ColorSemantic:
+        return 4;
+    default:
+        return 3;
+    }
+}
+
+static QVector4D readVertexValue(const char *vertices, int stride, quint32 vertex, int offset,
+                                 int componentCount)
+{
+    const float *data = reinterpret_cast<const float *>(vertices + vertex * stride + offset);
+    QVector4D value;
+    for (int i = 0; i < componentCount && i < 4; ++i)
+        value[i] = data[i];
+    return value;
+}
+
 Mesh::~Mesh()
 {
     delete m_convexHullShapeSettings;
     m_convexHullShapeSettings = nullptr;
     delete m_meshShapeSettings;
     m_meshShapeSettings = nullptr;
+}
+
+bool Mesh::findVertexAttribute(QQuick3DGeometry::Attribute::Semantic semantic, int *offset,
+                               int *componentCount) const
+{
+    if (m_meshGeometry) {
+        QQuick3DGeometry::Attribute attribute;
+        if (!findAttribute(m_meshGeometry, semantic, &attribute)
+            || attribute.componentType != QQuick3DGeometry::Attribute::F32Type)
+            return false;
+        *offset = attribute.offset;
+        *componentCount = geometryComponentCount(semantic);
+        return true;
+    }
+
+    const char *name = ssgAttributeName(semantic);
+    if (name == nullptr)
+        return false;
+    const auto entries = m_ssgMesh.vertexBuffer().entries;
+    for (const auto &entry : entries) {
+        if (entry.name == name) {
+            *offset = int(entry.offset);
+            *componentCount = int(entry.componentCount);
+            return true;
+        }
+    }
+    return false;
+}
+
+QVector4D Mesh::triangleAttribute(QQuick3DGeometry::Attribute::Semantic semantic,
+                                  quint32 triangleIndex, const QVector3D &position) const
+{
+    QByteArray vertexBuffer;
+    QByteArray indexBuffer;
+    int stride = 0;
+    bool u16IndexType = false;
+    if (m_meshGeometry) {
+        vertexBuffer = m_meshGeometry->vertexData();
+        indexBuffer = m_meshGeometry->indexData();
+        stride = m_meshGeometry->stride();
+        QQuick3DGeometry::Attribute indexAttribute;
+        if (findAttribute(m_meshGeometry, QQuick3DGeometry::Attribute::IndexSemantic, &indexAttribute))
+            u16IndexType = indexAttribute.componentType == QQuick3DGeometry::Attribute::U16Type;
+    } else if (m_ssgMesh.isValid()) {
+        vertexBuffer = m_ssgMesh.vertexBuffer().data;
+        indexBuffer = m_ssgMesh.indexBuffer().data;
+        stride = int(m_ssgMesh.vertexBuffer().stride);
+        u16IndexType = m_ssgMesh.indexBuffer().componentType
+                == QSSGMesh::Mesh::ComponentType::UnsignedInt16;
+    }
+    if (stride == 0)
+        return {};
+
+    int positionOffset = 0;
+    int positionCount = 0;
+    int offset = 0;
+    int componentCount = 0;
+    if (!findVertexAttribute(QQuick3DGeometry::Attribute::PositionSemantic, &positionOffset, &positionCount)
+        || !findVertexAttribute(semantic, &offset, &componentCount))
+        return {};
+
+    const quint32 numVertices = quint32(vertexBuffer.size() / stride);
+    quint32 vertices[3];
+    for (int i = 0; i < 3; ++i) {
+        const quint32 corner = triangleIndex * 3 + quint32(i);
+        if (indexBuffer.isEmpty()) {
+            vertices[i] = corner;
+        } else if (u16IndexType) {
+            if (corner >= quint32(indexBuffer.size() / sizeof(quint16)))
+                return {};
+            vertices[i] = reinterpret_cast<const quint16 *>(indexBuffer.constData())[corner];
+        } else {
+            if (corner >= quint32(indexBuffer.size() / sizeof(quint32)))
+                return {};
+            vertices[i] = reinterpret_cast<const quint32 *>(indexBuffer.constData())[corner];
+        }
+        if (vertices[i] >= numVertices)
+            return {};
+    }
+
+    const char *data = vertexBuffer.constData();
+    const auto weights = barycentric(
+        readVertexValue(data, stride, vertices[0], positionOffset, 3).toVector3D(),
+        readVertexValue(data, stride, vertices[1], positionOffset, 3).toVector3D(),
+        readVertexValue(data, stride, vertices[2], positionOffset, 3).toVector3D(), position);
+    if (!weights)
+        return {};
+
+    return readVertexValue(data, stride, vertices[0], offset, componentCount) * weights->x()
+            + readVertexValue(data, stride, vertices[1], offset, componentCount) * weights->y()
+            + readVertexValue(data, stride, vertices[2], offset, componentCount) * weights->z();
 }
 
 JPH::ConvexHullShapeSettings *Mesh::convexHullShapeSettings()
@@ -89,8 +268,8 @@ void Mesh::loadSsgMesh()
         qCDebug(lcQuick3dJoltPhysics) << "  attr" << v.name << compTypes[int(v.componentType)] << "cc"
                                       << v.componentCount << "offs" << v.offset;
         Q_ASSERT(v.componentType == QSSGMesh::Mesh::ComponentType::Float32);
-        if (v.name == "attr_pos")
-            m_posOffset = v.offset;
+        if (v.name == QSSGMesh::MeshInternal::getPositionAttrName())
+            m_posOffset = int(v.offset);
     }
 
     if (m_ssgMesh.isValid()) {
@@ -116,7 +295,7 @@ JPH::ConvexHullShapeSettings *Mesh::convexHullShapeSettingsSource()
     const auto stride = m_ssgMesh.vertexBuffer().stride;
     const auto numVertices = m_ssgMesh.vertexBuffer().data.size() / stride;
     const auto vStride = stride / sizeof(float);
-    const auto vertexData = reinterpret_cast<const float *>(m_ssgMesh.vertexBuffer().data.constData()) + m_posOffset;
+    const auto vertexData = reinterpret_cast<const float *>(m_ssgMesh.vertexBuffer().data.constData() + m_posOffset);
 
     if (stride == 0) {
         qWarning() << "Mesh: Invalid geometry, stride is zero.";
@@ -175,7 +354,7 @@ JPH::ConvexHullShapeSettings *Mesh::convexHullShapeSettingsGeometrySource()
     const auto stride = m_meshGeometry->stride();
     const auto numVertices = vertexBuffer.size() / stride;
     const auto vStride = stride / sizeof(float);
-    const auto vertexData = reinterpret_cast<const float *>(vertexBuffer.constData()) + vertexAttribute.offset;
+    const auto vertexData = reinterpret_cast<const float *>(vertexBuffer.constData() + vertexAttribute.offset);
 
     if (stride == 0) {
         qWarning() << "Mesh: Invalid geometry, stride is zero.";
@@ -223,7 +402,7 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsSource()
     const auto stride = m_ssgMesh.vertexBuffer().stride;
     const auto numVertices = m_ssgMesh.vertexBuffer().data.size() / stride;
     const auto vStride = stride / sizeof(float);
-    const auto vertexData = reinterpret_cast<const float *>(m_ssgMesh.vertexBuffer().data.constData()) + m_posOffset;
+    const auto vertexData = reinterpret_cast<const float *>(m_ssgMesh.vertexBuffer().data.constData() + m_posOffset);
     const auto indexBuffer = m_ssgMesh.indexBuffer().data;
 
     if (stride == 0) {
@@ -255,7 +434,7 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsSource()
                 auto i1 = indexData16[i + 1];
                 auto i2 = indexData16[i + 2];
 
-                auto index = JPH::IndexedTriangle(i0, i1, i2, 0);
+                auto index = JPH::IndexedTriangle(i0, i1, i2, 0, uint32_t(i / 3));
                 indexes.push_back(index);
             }
         } else {
@@ -265,11 +444,12 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsSource()
                 auto i1 = indexData32[i + 1];
                 auto i2 = indexData32[i + 2];
 
-                auto index = JPH::IndexedTriangle(i0, i1, i2, 0);
+                auto index = JPH::IndexedTriangle(i0, i1, i2, 0, uint32_t(i / 3));
                 indexes.push_back(index);
             }
         }
 
+        loadTriangleSubsets(static_cast<quint32>(indexes.size()));
         m_meshShapeSettings = new JPH::MeshShapeSettings(std::move(vertices), std::move(indexes));
     } else {
         JPH::TriangleList triangles;
@@ -286,15 +466,42 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsSource()
             auto triangle = JPH::Triangle(
                 JPH::Vec3(vertexData[i0 * vStride], vertexData[i0 * vStride + 1], vertexData[i0 * vStride + 2]),
                 JPH::Vec3(vertexData[i1 * vStride], vertexData[i1 * vStride + 1], vertexData[i1 * vStride + 2]),
-                JPH::Vec3(vertexData[i2 * vStride], vertexData[i2 * vStride + 1], vertexData[i2 * vStride + 2]));
+                JPH::Vec3(vertexData[i2 * vStride], vertexData[i2 * vStride + 1], vertexData[i2 * vStride + 2]),
+                0, uint32_t(i));
 
             triangles.push_back(triangle);
         }
 
+        loadTriangleSubsets(static_cast<quint32>(triangles.size()));
         m_meshShapeSettings = new JPH::MeshShapeSettings(triangles);
     }
 
     return m_meshShapeSettings;
+}
+
+static void fillTriangleSubset(QVector<quint32> &triangleSubsets, quint32 subset, quint32 offset, quint32 count)
+{
+    const quint32 end = qMin((offset + count) / 3, static_cast<quint32>(triangleSubsets.size()));
+    for (quint32 triangle = offset / 3; triangle < end; ++triangle)
+        triangleSubsets[triangle] = subset;
+}
+
+void Mesh::loadTriangleSubsets(quint32 triangleCount)
+{
+    m_triangleSubsets.fill(0, triangleCount);
+
+    if (m_meshGeometry) {
+        for (int i = 0; i < m_meshGeometry->subsetCount(); ++i) {
+            fillTriangleSubset(m_triangleSubsets, static_cast<quint32>(i),
+                               static_cast<quint32>(m_meshGeometry->subsetOffset(i)),
+                               static_cast<quint32>(m_meshGeometry->subsetCount(i)));
+        }
+        return;
+    }
+
+    const auto subsets = m_ssgMesh.subsets();
+    for (qsizetype i = 0; i < subsets.size(); ++i)
+        fillTriangleSubset(m_triangleSubsets, static_cast<quint32>(i), subsets.at(i).offset, subsets.at(i).count);
 }
 
 JPH::MeshShapeSettings *Mesh::meshShapeSettingsGeometrySource()
@@ -321,8 +528,10 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsGeometrySource()
     const auto stride = m_meshGeometry->stride();
     const auto numVertices = vertexBuffer.size() / stride;
     const auto vStride = stride / sizeof(float);
-    const auto vertexData = reinterpret_cast<const float *>(vertexBuffer.constData()) + vertexAttribute.offset;
+    const auto vertexData = reinterpret_cast<const float *>(vertexBuffer.constData() + vertexAttribute.offset);
     const auto indexBuffer = m_meshGeometry->indexData();
+
+    m_posOffset = int(vertexAttribute.offset);
 
     if (stride == 0) {
         qWarning() << "Mesh: Invalid geometry, stride is zero.";
@@ -353,7 +562,7 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsGeometrySource()
                 auto i1 = indexData16[i + 1];
                 auto i2 = indexData16[i + 2];
 
-                auto index = JPH::IndexedTriangle(i0, i1, i2, 0);
+                auto index = JPH::IndexedTriangle(i0, i1, i2, 0, uint32_t(i / 3));
                 indexes.push_back(index);
             }
         } else {
@@ -363,11 +572,12 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsGeometrySource()
                 auto i1 = indexData32[i + 1];
                 auto i2 = indexData32[i + 2];
 
-                auto index = JPH::IndexedTriangle(i0, i1, i2, 0);
+                auto index = JPH::IndexedTriangle(i0, i1, i2, 0, uint32_t(i / 3));
                 indexes.push_back(index);
             }
         }
 
+        loadTriangleSubsets(static_cast<quint32>(indexes.size()));
         m_meshShapeSettings = new JPH::MeshShapeSettings(std::move(vertices), std::move(indexes));
     } else {
         JPH::TriangleList triangles;
@@ -385,11 +595,13 @@ JPH::MeshShapeSettings *Mesh::meshShapeSettingsGeometrySource()
             auto triangle = JPH::Triangle(
                 JPH::Vec3(vertexData[i0 * vStride], vertexData[i0 * vStride + 1], vertexData[i0 * vStride + 2]),
                 JPH::Vec3(vertexData[i1 * vStride], vertexData[i1 * vStride + 1], vertexData[i1 * vStride + 2]),
-                JPH::Vec3(vertexData[i2 * vStride], vertexData[i2 * vStride + 1], vertexData[i2 * vStride + 2]));
+                JPH::Vec3(vertexData[i2 * vStride], vertexData[i2 * vStride + 1], vertexData[i2 * vStride + 2]),
+                0, uint32_t(i));
 
             triangles.push_back(triangle);
         }
 
+        loadTriangleSubsets(static_cast<quint32>(triangles.size()));
         m_meshShapeSettings = new JPH::MeshShapeSettings(triangles);
     }
 
@@ -537,6 +749,160 @@ void MeshShape::setActiveEdgeCosThresholdAngle(float activeEdgeCosThresholdAngle
     emit changed();
 }
 
+bool MeshShape::perTriangleUserData() const
+{
+    return m_perTriangleUserData;
+}
+
+void MeshShape::setPerTriangleUserData(bool perTriangleUserData)
+{
+    if (m_perTriangleUserData == perTriangleUserData)
+        return;
+
+    m_perTriangleUserData = perTriangleUserData;
+
+    updateJoltShape();
+
+    emit perTriangleUserDataChanged();
+    emit changed();
+}
+
+QList<AbstractPhysicsMaterial *> MeshShape::materials() const
+{
+    return m_materials;
+}
+
+void MeshShape::setMaterials(const QList<AbstractPhysicsMaterial *> &materials)
+{
+    if (m_materials == materials)
+        return;
+
+    for (auto *material : std::as_const(m_materials)) {
+        if (material != nullptr)
+            material->disconnect(this);
+    }
+
+    m_materials = materials;
+
+    for (qsizetype i = 0; i < m_materials.size(); ++i) {
+        auto *material = m_materials.at(i);
+        if (material == nullptr || m_materials.indexOf(material) < i)
+            continue;
+
+        connect(material, &AbstractPhysicsMaterial::changed, this, [this] { handleShapeChange(); });
+        connect(material, &QObject::destroyed, this, [this](QObject *obj) {
+            auto materials = m_materials;
+            for (auto *&material : materials) {
+                if (material == obj)
+                    material = nullptr;
+            }
+            setMaterials(materials);
+        });
+    }
+
+    updateJoltShape();
+
+    emit materialsChanged();
+    emit changed();
+}
+
+static quint32 getJoltMaterialIndex(JPH::PhysicsMaterialList &materials, const JPH::PhysicsMaterial *material)
+{
+    if (material == nullptr)
+        return 0;
+
+    for (quint32 i = 0; i < materials.size(); ++i) {
+        if (materials[i] == material)
+            return i;
+    }
+
+    materials.push_back(material);
+    return static_cast<quint32>(materials.size() - 1);
+}
+
+void MeshShape::applyMaterials(JPH::MeshShapeSettings *settings) const
+{
+    settings->mMaterials.clear();
+
+    if (m_materials.isEmpty()) {
+        if (joltMaterial() != nullptr)
+            settings->mMaterials.push_back(joltMaterial());
+        for (auto &triangle : settings->mIndexedTriangles)
+            triangle.mMaterialIndex = 0;
+        return;
+    }
+
+    settings->mMaterials.push_back(joltMaterial() != nullptr ? joltMaterial()
+                                                             : JPH::PhysicsMaterial::sDefault.GetPtr());
+    QVector<quint32> subsetMaterials;
+    for (const auto *material : m_materials)
+        subsetMaterials.push_back(getJoltMaterialIndex(settings->mMaterials, joltMaterial(material)));
+
+    constexpr quint32 maxMaterials = 32;
+    if (settings->mMaterials.size() > maxMaterials) {
+        qWarning() << "MeshShape: more than" << maxMaterials << "different materials, the shape's material for all";
+        settings->mMaterials.resize(1);
+        subsetMaterials.fill(0);
+    }
+
+    const auto &triangleSubsets = m_mesh->triangleSubsets();
+    for (auto &triangle : settings->mIndexedTriangles) {
+        const quint32 subset = triangle.mUserData < static_cast<quint32>(triangleSubsets.size())
+                ? triangleSubsets.at(triangle.mUserData)
+                : 0;
+        triangle.mMaterialIndex =
+                subset < static_cast<quint32>(subsetMaterials.size()) ? subsetMaterials.at(subset) : 0;
+    }
+}
+
+static JPH::MeshShape *innerMeshShape(JPH::Shape *shape)
+{
+    while (shape != nullptr && shape->GetType() == JPH::EShapeType::Decorated)
+        shape = const_cast<JPH::Shape *>(static_cast<JPH::DecoratedShape *>(shape)->GetInnerShape());
+
+    if (shape != nullptr && shape->GetSubType() == JPH::EShapeSubType::Mesh)
+        return static_cast<JPH::MeshShape *>(shape);
+
+    return nullptr;
+}
+
+quint32 MeshShape::getMaterialIndex(quint32 subShapeID) const
+{
+    auto *meshShape = innerMeshShape(m_joltShape.GetPtr());
+    if (meshShape == nullptr)
+        return 0;
+
+    JPH::SubShapeID joltSubShapeID;
+    joltSubShapeID.SetValue(subShapeID);
+    return meshShape->GetMaterialIndex(joltSubShapeID);
+}
+
+quint32 MeshShape::getTriangleUserData(quint32 subShapeID) const
+{
+    auto *meshShape = innerMeshShape(m_joltShape.GetPtr());
+    if (meshShape == nullptr || !m_perTriangleUserData)
+        return 0;
+
+    JPH::SubShapeID joltSubShapeID;
+    joltSubShapeID.SetValue(subShapeID);
+    return meshShape->GetTriangleUserData(joltSubShapeID);
+}
+
+QVector4D MeshShape::getTriangleAttribute(Attribute attribute, quint32 subShapeID,
+                                          const QVector3D &hitPos) const
+{
+    if (m_mesh == nullptr || m_joltShape == nullptr || !m_perTriangleUserData)
+        return {};
+
+    const QVector3D scale = physicsScale();
+    if (qFuzzyIsNull(scale.x()) || qFuzzyIsNull(scale.y()) || qFuzzyIsNull(scale.z()))
+        return {};
+
+    const QVector3D meshPos(hitPos.x() / scale.x(), hitPos.y() / scale.y(), hitPos.z() / scale.z());
+    return m_mesh->triangleAttribute(QQuick3DGeometry::Attribute::Semantic(attribute),
+                                     getTriangleUserData(subShapeID), meshPos);
+}
+
 void MeshShape::createJoltShape()
 {
     if (m_mesh == nullptr)
@@ -547,6 +913,9 @@ void MeshShape::createJoltShape()
         return;
 
     meshShapeSettings->mActiveEdgeCosThresholdAngle = m_activeEdgeCosThresholdAngle;
+    meshShapeSettings->mPerTriangleUserData = m_perTriangleUserData;
+    meshShapeSettings->ClearCachedResult();
+    applyMaterials(meshShapeSettings);
 
     auto shapeResult = meshShapeSettings->Create();
     if (shapeResult.HasError())
@@ -555,3 +924,5 @@ void MeshShape::createJoltShape()
     m_joltShape = shapeResult.Get();
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

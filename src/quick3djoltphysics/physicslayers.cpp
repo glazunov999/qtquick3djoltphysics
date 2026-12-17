@@ -4,6 +4,8 @@
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
 
+QT_BEGIN_NAMESPACE
+
 class ObjectLayerPairFilterImpl : public JPH::ObjectLayerPairFilter
 {
 public:
@@ -87,3 +89,5 @@ AbstractObjectVsBroadPhaseLayerFilter::~AbstractObjectVsBroadPhaseLayerFilter()
     delete m_impl;
     m_impl = nullptr;
 }
+
+QT_END_NAMESPACE

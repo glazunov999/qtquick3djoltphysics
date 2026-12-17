@@ -3,6 +3,8 @@
 
 #include <Jolt/Physics/PhysicsSystem.h>
 
+QT_BEGIN_NAMESPACE
+
 AbstractPhysicsNode::AbstractPhysicsNode(QQuick3DNode *parent) : QQuick3DNode(parent)
 {   
 }
@@ -24,6 +26,34 @@ void AbstractPhysicsNode::setActivation(Activation activation)
 
     m_activation = activation;
     emit activationChanged(activation);
+}
+
+bool AbstractPhysicsNode::enableDebugDraw() const
+{
+    return m_enableDebugDraw;
+}
+
+void AbstractPhysicsNode::setEnableDebugDraw(bool enableDebugDraw)
+{
+    if (m_enableDebugDraw == enableDebugDraw)
+        return;
+
+    m_enableDebugDraw = enableDebugDraw;
+    emit enableDebugDrawChanged(m_enableDebugDraw);
+}
+
+QVariant AbstractPhysicsNode::userData() const
+{
+    return m_userData;
+}
+
+void AbstractPhysicsNode::setUserData(const QVariant &userData)
+{
+    if (m_userData == userData)
+        return;
+
+    m_userData = userData;
+    emit userDataChanged();
 }
 
 void AbstractPhysicsNode::componentComplete()
@@ -67,3 +97,5 @@ void AbstractPhysicsNode::init(JPH::PhysicsSystem *jolt, JPH::TempAllocator *tem
 
     updateJoltObject();
 }
+
+QT_END_NAMESPACE

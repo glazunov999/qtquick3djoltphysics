@@ -5,16 +5,11 @@
 
 #include <Jolt/Jolt.h>
 
-namespace {
+#include <QSet>
 
-QMatrix4x4 localMatrix(const QQuick3DNode *node)
-{
-    QMatrix4x4 matrix;
-    matrix.translate(node->position());
-    matrix.rotate(node->rotation());
-    matrix.scale(node->scale());
-    return matrix;
-}
+QT_BEGIN_NAMESPACE
+
+namespace {
 
 void decomposeMatrix(const QMatrix4x4 &matrix, QVector3D &position, QQuaternion &rotation,
                      QVector3D &scale)
@@ -29,29 +24,38 @@ void decomposeMatrix(const QMatrix4x4 &matrix, QVector3D &position, QQuaternion 
 
     scale = QVector3D(columns[0].length(), columns[1].length(), columns[2].length());
 
-    const float det = QVector3D::dotProduct(columns[0],
-                                            QVector3D::crossProduct(columns[1], columns[2]));
+    const auto det = QVector3D::dotProduct(columns[0],
+                                           QVector3D::crossProduct(columns[1], columns[2]));
     if (det < 0.0f)
         scale.setX(-scale.x());
 
     QMatrix3x3 rotationMatrix;
     for (int col = 0; col < 3; ++col) {
-        const float s = scale[col];
-        const QVector3D column = qFuzzyIsNull(s) ? columns[col] : columns[col] / s;
+        const auto s = scale[col];
+        const auto column = qFuzzyIsNull(s) ? columns[col] : columns[col] / s;
         for (int row = 0; row < 3; ++row)
             rotationMatrix(row, col) = column[row];
     }
     rotation = QQuaternion::fromRotationMatrix(rotationMatrix);
 }
 
-int findParentJointIndex(QQuick3DNode *joint, const QHash<QQuick3DNode *, int> &jointToIndex)
+void collectJoints(QQuick3DObject *object, int parentIndex, const QSet<QQuick3DNode *> &skinJoints,
+                   QVector<Quick3DSkeletonUtils::RenderJoint> &joints)
 {
-    for (QQuick3DNode *parent = joint->parentNode(); parent != nullptr; parent = parent->parentNode()) {
-        const auto it = jointToIndex.constFind(parent);
-        if (it != jointToIndex.cend())
-            return it.value();
+    auto childParentIndex = parentIndex;
+    auto *node = qobject_cast<QQuick3DNode *>(object);
+    if (node != nullptr && skinJoints.contains(node)) {
+        Quick3DSkeletonUtils::RenderJoint entry;
+        entry.joint = node;
+        entry.name = Quick3DSkeletonUtils::jointName(node, joints.size());
+        entry.parentIndex = parentIndex;
+        childParentIndex = joints.size();
+        joints.append(entry);
     }
-    return -1;
+
+    const auto children = object->childItems();
+    for (auto *child : children)
+        collectJoints(child, childParentIndex, skinJoints, joints);
 }
 
 } // namespace
@@ -79,23 +83,22 @@ QVector<RenderJoint> collectRenderJoints(QQuick3DSkin *skin)
     if (!jointsRef.isValid())
         return joints;
 
-    QHash<QQuick3DNode *, int> jointToIndex;
-    joints.reserve(jointsRef.count());
-
+    QList<QQuick3DNode *> skinJointList;
+    skinJointList.reserve(jointsRef.count());
     for (qsizetype i = 0; i < jointsRef.count(); ++i) {
-        auto *joint = qobject_cast<QQuick3DNode *>(jointsRef.at(i));
-        if (joint == nullptr)
-            continue;
-
-        RenderJoint entry;
-        entry.joint = joint;
-        entry.name = jointName(joint, joints.size());
-        jointToIndex.insert(joint, joints.size());
-        joints.append(entry);
+        if (auto *joint = qobject_cast<QQuick3DNode *>(jointsRef.at(i)))
+            skinJointList.append(joint);
     }
 
-    for (RenderJoint &entry : joints)
-        entry.parentIndex = findParentJointIndex(entry.joint, jointToIndex);
+    const auto skinJoints = QSet<QQuick3DNode *>(skinJointList.cbegin(), skinJointList.cend());
+    joints.reserve(skinJoints.size());
+    for (auto *joint : std::as_const(skinJointList)) {
+        auto *parent = joint->parentNode();
+        while (parent != nullptr && !skinJoints.contains(parent))
+            parent = parent->parentNode();
+        if (parent == nullptr)
+            collectJoints(joint, -1, skinJoints, joints);
+    }
 
     return joints;
 }
@@ -106,8 +109,8 @@ JPH::Ref<JPH::Skeleton> createJoltSkeleton(const QVector<RenderJoint> &joints)
         return nullptr;
 
     auto skeleton = new JPH::Skeleton;
-    for (const RenderJoint &joint : joints) {
-        const QByteArray name = joint.name.toUtf8();
+    for (const auto &joint : joints) {
+        const auto name = joint.name.toUtf8();
         if (joint.parentIndex < 0)
             skeleton->AddJoint(name.constData());
         else
@@ -136,13 +139,21 @@ JPH::SkeletonPose::Mat44Vector getModelSpacePose(QQuick3DNode *modelNode,
     return pose;
 }
 
-JPH::SkeletonPose::Mat44Vector getLocalSpacePose(const QVector<RenderJoint> &joints)
+JPH::SkeletonPose::Mat44Vector getLocalSpacePose(const QVector<RenderJoint> &joints,
+                                                 const JPH::SkeletonPose::Mat44Vector &modelSpacePose)
 {
     JPH::SkeletonPose::Mat44Vector pose;
     pose.resize(joints.size());
+    if (modelSpacePose.size() != static_cast<size_t>(joints.size()))
+        return pose;
 
-    for (int i = 0; i < joints.size(); ++i)
-        pose[i] = PhysicsUtils::toJoltType(localMatrix(joints.at(i).joint));
+    for (int i = 0; i < joints.size(); ++i) {
+        const auto parentIndex = joints.at(i).parentIndex;
+        if (parentIndex >= 0)
+            pose[i] = modelSpacePose[parentIndex].Inversed() * modelSpacePose[i];
+        else
+            pose[i] = modelSpacePose[i];
+    }
 
     return pose;
 }
@@ -150,36 +161,43 @@ JPH::SkeletonPose::Mat44Vector getLocalSpacePose(const QVector<RenderJoint> &joi
 JPH::SkeletonPose::Mat44Vector worldToModelSpace(QQuick3DNode *modelNode,
                                                  const JPH::SkeletonPose::Mat44Vector &worldPose)
 {
-    JPH::SkeletonPose::Mat44Vector modelPose = worldPose;
+    auto modelPose = worldPose;
     if (modelNode == nullptr || worldPose.empty())
         return modelPose;
 
-    const JPH::Mat44 worldToModel = PhysicsUtils::toJoltType(modelNode->sceneTransform().inverted());
+    const auto worldToModel = PhysicsUtils::toJoltType(modelNode->sceneTransform().inverted());
     for (size_t i = 0; i < modelPose.size(); ++i)
         modelPose[i] = worldToModel * modelPose[i];
 
     return modelPose;
 }
 
-void applyModelSpacePose(const QVector<RenderJoint> &joints,
+void applyModelSpacePose(QQuick3DNode *modelNode, const QVector<RenderJoint> &joints,
                          const JPH::SkeletonPose::Mat44Vector &modelSpacePose)
 {
-    if (joints.isEmpty() || modelSpacePose.size() != joints.size())
+    if (joints.isEmpty() || modelSpacePose.size() != static_cast<size_t>(joints.size()))
         return;
 
+    QMatrix4x4 toModelSpace;
+    if (modelNode != nullptr)
+        toModelSpace = modelNode->sceneTransform().inverted();
+
     for (int i = 0; i < joints.size(); ++i) {
-        QQuick3DNode *joint = joints.at(i).joint;
+        auto *joint = joints.at(i).joint;
         if (joint == nullptr)
             continue;
 
-        const QMatrix4x4 model = PhysicsUtils::toQtType(modelSpacePose[i]);
+        const auto model = PhysicsUtils::toQtType(modelSpacePose[i]);
 
-        QMatrix4x4 local;
-        const int parentIndex = joints.at(i).parentIndex;
-        if (parentIndex >= 0)
-            local = PhysicsUtils::toQtType(modelSpacePose[parentIndex]).inverted() * model;
-        else
-            local = model;
+        auto *parentNode = joint->parentNode();
+        const auto parentIndex = joints.at(i).parentIndex;
+        QMatrix4x4 parentModel;
+        if (parentIndex >= 0 && joints.at(parentIndex).joint == parentNode)
+            parentModel = PhysicsUtils::toQtType(modelSpacePose[parentIndex]);
+        else if (parentNode != nullptr && parentNode != modelNode)
+            parentModel = toModelSpace * parentNode->sceneTransform();
+
+        const auto local = parentModel.inverted() * model;
 
         QVector3D position;
         QQuaternion rotation;
@@ -195,3 +213,5 @@ void applyModelSpacePose(const QVector<RenderJoint> &joints,
 }
 
 } // namespace Quick3DSkeletonUtils
+
+QT_END_NAMESPACE

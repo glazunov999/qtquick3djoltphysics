@@ -2,6 +2,8 @@ INCLUDEPATH += $$PWD
 
 SOURCES += $$PWD/examplecharactercontactlistener.cpp \
            $$PWD/examplecontactlistener.cpp \
+           $$PWD/exampleconveyorbeltcontactlistener.cpp \
+           $$PWD/exampletiremaximpulsecallback.cpp \
            $$PWD/examplegeometry.cpp \
            $$PWD/examplesoftbodycubesettings.cpp \
            $$PWD/examplesoftbodyspheresettings.cpp \
@@ -19,6 +21,8 @@ SOURCES += $$PWD/examplecharactercontactlistener.cpp \
 
 HEADERS += $$PWD/examplecharactercontactlistener.h \
            $$PWD/examplecontactlistener.h \
+           $$PWD/exampleconveyorbeltcontactlistener.h \
+           $$PWD/exampletiremaximpulsecallback.h \
            $$PWD/examplegeometry.h \
            $$PWD/examplesoftbodycubesettings.h \
            $$PWD/examplesoftbodyspheresettings.h \

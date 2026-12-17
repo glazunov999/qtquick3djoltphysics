@@ -4,6 +4,8 @@
 #include <QQuick3DGeometry>
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 struct DebugLineVertex
 {
     QVector3D position;
@@ -21,5 +23,7 @@ public:
 private:
     void clearGeometry();
 };
+
+QT_END_NAMESPACE
 
 #endif // DEBUGGEOMETRY_P_H

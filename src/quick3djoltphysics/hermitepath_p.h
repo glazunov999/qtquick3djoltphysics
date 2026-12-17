@@ -10,6 +10,8 @@
 
 #include <Jolt/Physics/Constraints/PathConstraintPathHermite.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT HermitePathPoint : public QObject
 {
     Q_OBJECT
@@ -69,5 +71,7 @@ private:
 
     QList<HermitePathPoint *> m_points;
 };
+
+QT_END_NAMESPACE
 
 #endif // HERMITEPATH_P_H

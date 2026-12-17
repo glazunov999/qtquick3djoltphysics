@@ -7,9 +7,10 @@
 #include <QtQml/QQmlEngine>
 
 #include "abstractphysicsbody_p.h"
+#include "abstractphysicsmaterial.h"
 #include "softbody_p.h"
 
-class PhysicsMaterial;
+QT_BEGIN_NAMESPACE
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT TriangleResult
 {
@@ -19,16 +20,19 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT TriangleResult
     Q_PROPERTY(QVector3D vertex2 READ vertex2 CONSTANT)
     Q_PROPERTY(AbstractPhysicsBody *body READ body CONSTANT)
     Q_PROPERTY(SoftBody *softBody READ softBody CONSTANT)
+    Q_PROPERTY(AbstractPhysicsMaterial *material READ material CONSTANT)
 public:
     TriangleResult();
     TriangleResult(const QVector3D &v0, const QVector3D &v1, const QVector3D &v2,
-                   AbstractPhysicsBody *body, SoftBody *softBody);
+                   AbstractPhysicsBody *body, SoftBody *softBody,
+                   AbstractPhysicsMaterial *material = nullptr);
 
     QVector3D vertex0() const;
     QVector3D vertex1() const;
     QVector3D vertex2() const;
     AbstractPhysicsBody *body() const;
     SoftBody *softBody() const;
+    AbstractPhysicsMaterial *material() const;
 
 private:
     QVector3D m_vertex0;
@@ -36,6 +40,9 @@ private:
     QVector3D m_vertex2;
     AbstractPhysicsBody *m_body = nullptr;
     SoftBody *m_softBody = nullptr;
+    AbstractPhysicsMaterial *m_material = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // TRIANGLERESULT_P_H

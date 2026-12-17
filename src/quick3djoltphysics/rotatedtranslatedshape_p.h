@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT RotatedTranslatedShape : public AbstractShape
 {
     Q_OBJECT
@@ -25,5 +27,7 @@ private:
     AbstractShape *m_shape = nullptr;
     QMetaObject::Connection m_shapeSignalConnection;
 };
+
+QT_END_NAMESPACE
 
 #endif // ROTATEDTRANSLATEDSHAPE_P_H

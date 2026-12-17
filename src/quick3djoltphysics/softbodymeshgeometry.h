@@ -7,6 +7,8 @@
 #include <QVector2D>
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class SoftBody;
 class SoftBodySharedSettings;
 
@@ -46,5 +48,7 @@ protected:
 private:
     void removeTopologyConnection();
 };
+
+QT_END_NAMESPACE
 
 #endif // SOFTBODYMESHGEOMETRY_H

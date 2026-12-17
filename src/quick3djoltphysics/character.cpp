@@ -4,6 +4,8 @@
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 
+QT_BEGIN_NAMESPACE
+
 Character::Character(QQuick3DNode *parent) : AbstractPhysicsCharacter(parent)
 {
 }
@@ -198,3 +200,5 @@ void Character::sync()
         setPosition(parentNode->mapPositionFromScene(position));
     }
 }
+
+QT_END_NAMESPACE

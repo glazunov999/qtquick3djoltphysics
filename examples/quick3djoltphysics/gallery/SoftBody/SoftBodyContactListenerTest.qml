@@ -69,7 +69,7 @@ Item {
             checkActiveEdges: AppSettings.checkActiveEdges
         }
 
-        onBeforeFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
+        onFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
     }
 
 

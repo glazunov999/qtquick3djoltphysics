@@ -8,6 +8,8 @@
 
 #include <QVector>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractCompoundShape : public AbstractShape
 {
     Q_OBJECT
@@ -20,12 +22,11 @@ public:
 
     QQmlListProperty<AbstractShape> shapes();
 
-    Q_INVOKABLE int shapeCount() const;
-    Q_INVOKABLE AbstractShape *shapeAt(int index) const;
-
 protected:
     void componentComplete() override;
     void handleShapeChange() override;
+
+    virtual void handleChildTransformChange();
 
     void appendShape(AbstractShape *shape);
     void clearShapes();
@@ -38,5 +39,7 @@ private:
     static qsizetype qmlShapeCount(QQmlListProperty<AbstractShape> *list);
     static void qmlClearShapes(QQmlListProperty<AbstractShape> *list);
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTCOMPOUNDSHAPE_P_H

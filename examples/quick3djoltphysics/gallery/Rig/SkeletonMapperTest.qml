@@ -19,7 +19,7 @@ Item {
     function tryInitializeMapper() {
         if (mapper.initialized)
             return
-        if (sourceRagdoll.bodyCount() === 0)
+        if (sourceRagdoll.body("LowerBody") === null)
             return
 
         sourceRagdoll.getPose(neutralPose)
@@ -27,6 +27,7 @@ Item {
             console.warn("SkeletonMapperTest: mapper initialization failed")
             return
         }
+        sourceRagdoll.activate()
     }
 
     function syncTargetFigure() {
@@ -67,8 +68,10 @@ Item {
         objectLayerPairFilter: ExampleObjectLayerPairFilter {}
         broadPhaseLayer: ExampleBroadPhaseLayer {}
         objectVsBroadPhaseLayerFilter: ExampleObjectVsBroadPhaseLayerFilter {}
-        onBeforeFrameDone: tryInitializeMapper()
-        onFrameDone: syncTargetFigure()
+        onFrameDone: {
+            tryInitializeMapper()
+            syncTargetFigure()
+        }
         settings: PhysicsSettings {
             numVelocitySteps: Math.round(AppSettings.numVelocitySteps)
             numPositionSteps: Math.round(AppSettings.numPositionSteps)
@@ -155,6 +158,8 @@ Item {
         SimpleHumanRagdoll {
             id: sourceRagdoll
             objectLayer: moving
+            // Capture the neutral pose before the ragdoll starts moving.
+            activation: Body.DontActivate
             visible: false
         }
 

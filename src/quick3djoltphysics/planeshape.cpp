@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/PlaneShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 PlaneShape::PlaneShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -30,6 +32,8 @@ void PlaneShape::setExtent(float extent)
 
 void PlaneShape::createJoltShape()
 {
-    m_joltShape = new JPH::PlaneShape(JPH::Plane(JPH::Vec3(0.0f, 0.0f, 1.0f), 0.0f), nullptr, m_extent * 0.5f);
+    m_joltShape = new JPH::PlaneShape(JPH::Plane(JPH::Vec3(0.0f, 0.0f, 1.0f), 0.0f), joltMaterial(), m_extent * 0.5f);
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

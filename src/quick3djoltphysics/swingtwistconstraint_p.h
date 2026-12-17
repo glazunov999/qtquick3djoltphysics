@@ -13,6 +13,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT SwingTwistConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -125,7 +127,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT SwingTwistConstraint : public AbstractTwoBodyP
     Q_PROPERTY(SwingTwistConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(SwingTwistConstraint)
 public:
-    explicit SwingTwistConstraint(QQuick3DNode *parent = nullptr);
+    explicit SwingTwistConstraint(QObject *parent = nullptr);
     ~SwingTwistConstraint() override;
 
     SwingTwistConstraintSettings *settings() const;
@@ -140,5 +142,7 @@ protected:
 private:
     SwingTwistConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // SWINGTWISTCONSTRAINT_P_H

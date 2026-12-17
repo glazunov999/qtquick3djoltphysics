@@ -9,6 +9,8 @@
 #include "../shared/shared.h"
 #include "../shared/examplecharactercontactlistener.h"
 #include "../shared/examplecontactlistener.h"
+#include "../shared/exampleconveyorbeltcontactlistener.h"
+#include "../shared/exampletiremaximpulsecallback.h"
 #include "../shared/examplegeometry.h"
 #include "../shared/examplesoftbodycubesettings.h"
 #include "../shared/examplesoftbodyspheresettings.h"
@@ -29,6 +31,8 @@ int main(int argc, char *argv[])
 
     qmlRegisterType<ExampleCharacterContactListener>("Example", 1, 0, "ExampleCharacterContactListener");
     qmlRegisterType<ExampleContactListener>("Example", 1, 0, "ExampleContactListener");
+    qmlRegisterType<ExampleConveyorBeltContactListener>("Example", 1, 0, "ExampleConveyorBeltContactListener");
+    qmlRegisterType<ExampleTireMaxImpulseCallback>("Example", 1, 0, "ExampleTireMaxImpulseCallback");
     qmlRegisterType<ExampleBoxGeometry>("Example", 1, 0, "ExampleBoxGeometry");
     qmlRegisterType<ExampleTriangleGeometry>("Example", 1, 0, "ExampleTriangleGeometry");
     qmlRegisterType<ExampleMeshGridGeometry>("Example", 1, 0, "ExampleMeshGridGeometry");

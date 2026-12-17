@@ -5,6 +5,8 @@
 
 #include <utility>
 
+QT_BEGIN_NAMESPACE
+
 // --- SoftBodyVertex ---
 
 SoftBodyVertex::SoftBodyVertex(QObject *parent)
@@ -480,7 +482,7 @@ JPH::Ref<JPH::SoftBodySharedSettings> SoftBodySharedSettings::createJoltSettings
     auto settings = new JPH::SoftBodySharedSettings;
 
     settings->mVertices.reserve(m_vertices.size());
-    for (const SoftBodyVertex *v : std::as_const(m_vertices)) {
+    for (const SoftBodyVertex *v : m_vertices) {
         JPH::SoftBodySharedSettings::Vertex joltVertex;
         const JPH::Vec3 position = PhysicsUtils::toJoltType(v->position());
         const JPH::Vec3 velocity = PhysicsUtils::toJoltType(v->velocity());
@@ -490,7 +492,7 @@ JPH::Ref<JPH::SoftBodySharedSettings> SoftBodySharedSettings::createJoltSettings
         settings->mVertices.push_back(joltVertex);
     }
 
-    for (const SoftBodyFace *f : std::as_const(m_faces)) {
+    for (const SoftBodyFace *f : m_faces) {
         settings->AddFace(JPH::SoftBodySharedSettings::Face(
             static_cast<uint32_t>(f->vertex1()),
             static_cast<uint32_t>(f->vertex2()),
@@ -502,7 +504,7 @@ JPH::Ref<JPH::SoftBodySharedSettings> SoftBodySharedSettings::createJoltSettings
 
     if (hasExplicitConstraints) {
         settings->mEdgeConstraints.reserve(m_edges.size());
-        for (const SoftBodyEdge *e : std::as_const(m_edges)) {
+        for (const SoftBodyEdge *e : m_edges) {
             JPH::SoftBodySharedSettings::Edge joltEdge;
             joltEdge.mVertex[0] = static_cast<uint32_t>(e->vertex1());
             joltEdge.mVertex[1] = static_cast<uint32_t>(e->vertex2());
@@ -513,7 +515,7 @@ JPH::Ref<JPH::SoftBodySharedSettings> SoftBodySharedSettings::createJoltSettings
             settings->CalculateEdgeLengths();
 
         settings->mVolumeConstraints.reserve(m_volumes.size());
-        for (const SoftBodyVolume *vol : std::as_const(m_volumes)) {
+        for (const SoftBodyVolume *vol : m_volumes) {
             JPH::SoftBodySharedSettings::Volume joltVolume;
             joltVolume.mVertex[0] = static_cast<uint32_t>(vol->vertex1());
             joltVolume.mVertex[1] = static_cast<uint32_t>(vol->vertex2());
@@ -631,3 +633,5 @@ void SoftBodySharedSettings::clearVolumes(QQmlListProperty<SoftBodyVolume> *list
     auto *self = static_cast<SoftBodySharedSettings *>(list->object);
     self->m_volumes.clear();
 }
+
+QT_END_NAMESPACE

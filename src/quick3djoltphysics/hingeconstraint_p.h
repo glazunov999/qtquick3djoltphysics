@@ -14,6 +14,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT HingeConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -98,7 +100,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT HingeConstraint : public AbstractTwoBodyPhysic
     Q_PROPERTY(HingeConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(HingeConstraint)
 public:
-    explicit HingeConstraint(QQuick3DNode *parent = nullptr);
+    explicit HingeConstraint(QObject *parent = nullptr);
     ~HingeConstraint() override;
 
     HingeConstraintSettings *settings() const;
@@ -116,5 +118,7 @@ private:
     friend class GearConstraint;
     friend class RackAndPinionConstraint;
 };
+
+QT_END_NAMESPACE
 
 #endif // HINGECONSTRAINT_P_H

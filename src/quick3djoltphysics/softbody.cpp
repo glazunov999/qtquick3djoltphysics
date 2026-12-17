@@ -9,6 +9,8 @@
 
 #include <limits>
 
+QT_BEGIN_NAMESPACE
+
 SoftBody::SoftBody(QQuick3DNode *parent)
     : AbstractPhysicsNode(parent)
 {
@@ -213,7 +215,7 @@ void SoftBody::setNumIterationsRuntime(int numIterations)
     m_numIterations = numIterations;
 }
 
-QVector3D SoftBody::centerOfMassPosition() const
+QVector3D SoftBody::getCenterOfMassPosition() const
 {
     if (!m_body)
         return {};
@@ -253,16 +255,7 @@ void SoftBody::activate()
     m_bodyInterface->ActivateBody(m_body->GetID());
 }
 
-int SoftBody::vertexCount() const
-{
-    if (!m_body || !m_body->IsSoftBody())
-        return 0;
-
-    auto *mp = static_cast<const JPH::SoftBodyMotionProperties *>(m_body->GetMotionProperties());
-    return int(mp->GetVertices().size());
-}
-
-int SoftBody::closestVertex(const QVector3D &position) const
+int SoftBody::getClosestVertex(const QVector3D &position) const
 {
     if (!m_jolt || !m_body || !m_body->IsSoftBody())
         return -1;
@@ -291,7 +284,7 @@ int SoftBody::closestVertex(const QVector3D &position) const
     return closestIndex;
 }
 
-QVector3D SoftBody::vertexPosition(int vertexIndex) const
+QVector3D SoftBody::getVertexPosition(int vertexIndex) const
 {
     if (!m_jolt || !m_body || !m_body->IsSoftBody())
         return {};
@@ -310,7 +303,7 @@ QVector3D SoftBody::vertexPosition(int vertexIndex) const
         JPH::Vec3(body.GetCenterOfMassTransform() * vertices[static_cast<uint32_t>(vertexIndex)].mPosition));
 }
 
-float SoftBody::vertexInverseMass(int vertexIndex) const
+float SoftBody::getVertexInverseMass(int vertexIndex) const
 {
     if (!m_jolt || !m_body || !m_body->IsSoftBody())
         return 0.0f;
@@ -408,7 +401,7 @@ void SoftBody::updateJoltObject()
     }
 
     m_body->SetUserData(reinterpret_cast<JPH::uint64>(this));
-    m_bodyInterface->AddBody(m_body->GetID(), JPH::EActivation::Activate);
+    m_bodyInterface->AddBody(m_body->GetID(), static_cast<JPH::EActivation>(m_activation));
 
     m_bodyID = m_body->GetID().GetIndexAndSequenceNumber();
     emit bodyIDChanged(m_bodyID);
@@ -456,3 +449,5 @@ void SoftBody::sync()
 
     syncMeshGeometries();
 }
+
+QT_END_NAMESPACE

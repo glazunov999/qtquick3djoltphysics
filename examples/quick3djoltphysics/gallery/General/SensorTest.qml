@@ -36,7 +36,7 @@ Item {
         contactListener: ExampleSensorContactListener {
             id: contactListener
         }
-        onBeforeFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
+        onFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
         settings: PhysicsSettings {
             numVelocitySteps: Math.round(AppSettings.numVelocitySteps)
             numPositionSteps: Math.round(AppSettings.numPositionSteps)

@@ -7,6 +7,8 @@
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 
+QT_BEGIN_NAMESPACE
+
 RotatedTranslatedShape::RotatedTranslatedShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -43,3 +45,5 @@ void RotatedTranslatedShape::createJoltShape()
                                                   PhysicsUtils::toJoltType(rotation()),
                                                   m_shape ? m_shape->getJoltShape() : new JPH::EmptyShape());
 }
+
+QT_END_NAMESPACE

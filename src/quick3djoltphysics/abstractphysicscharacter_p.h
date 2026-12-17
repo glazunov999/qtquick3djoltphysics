@@ -9,6 +9,9 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Character/CharacterBase.h>
 
+QT_BEGIN_NAMESPACE
+
+class AbstractPhysicsMaterial;
 class AbstractShape;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractPhysicsCharacter : public AbstractPhysicsBody
@@ -44,6 +47,8 @@ public:
     Q_INVOKABLE QVector3D getGroundVelocity() const;
 
     Q_INVOKABLE AbstractPhysicsBody *getGroundBody() const;
+    Q_INVOKABLE AbstractPhysicsMaterial *getGroundMaterial() const;
+    Q_INVOKABLE quint32 getGroundSubShapeID() const;
 
 signals:
     void supportingVolumeChanged(const QVector4D &supportingVolume);
@@ -59,5 +64,7 @@ private:
     QVector4D m_supportingVolume;
     float m_maxSlopeAngle = 50.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTPHYSICSCHARACTER_P_H

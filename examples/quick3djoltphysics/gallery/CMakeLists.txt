@@ -17,6 +17,10 @@ qt_add_executable(${PROJECT_NAME}
     ../shared/examplecharactercontactlistener.h
     ../shared/examplecontactlistener.cpp
     ../shared/examplecontactlistener.h
+    ../shared/exampleconveyorbeltcontactlistener.cpp
+    ../shared/exampleconveyorbeltcontactlistener.h
+    ../shared/exampletiremaximpulsecallback.cpp
+    ../shared/exampletiremaximpulsecallback.h
     ../shared/examplegeometry.cpp
     ../shared/examplegeometry.h
     ../shared/examplesoftbodycubesettings.cpp
@@ -97,6 +101,7 @@ qt_add_qml_module(${PROJECT_NAME}
     QML_FILES General/ChangeObjectLayerTest.qml
     QML_FILES General/ChangeShapeTest.qml
     QML_FILES General/ContactListenerTest.qml
+    QML_FILES General/ConveyorBeltTest.qml
     QML_FILES General/ContactManifoldTest.qml
     QML_FILES General/DampingTest.qml
     QML_FILES General/FrictionTest.qml
@@ -112,6 +117,7 @@ qt_add_qml_module(${PROJECT_NAME}
     QML_FILES General/WallTest.qml
     QML_FILES SampleCharacterCameraController.qml
     QML_FILES SampleCameraController.qml
+    QML_FILES SampleCameraVehicleController.qml
     QML_FILES ScaledShapes/ScaledBoxShapeTest.qml
     QML_FILES ScaledShapes/ScaledCapsuleShapeTest.qml
     QML_FILES ScaledShapes/ScaledConvexHullShapeTest.qml
@@ -154,6 +160,9 @@ qt_add_qml_module(${PROJECT_NAME}
     QML_FILES SoftBody/SoftBodyRestitutionTest.qml
     QML_FILES SoftBody/SoftBodyContactListenerTest.qml
     QML_FILES SoftBody/SoftBodyPressureTest.qml
+    QML_FILES Water/WaterTest.qml
+    QML_FILES Vehicle/VehicleConstraintTest.qml
+    QML_FILES Vehicle/MotorcycleTest.qml
     QML_FILES Rig/CreateRigTest.qml
     QML_FILES Rig/SkeletonMapperTest.qml
     QML_FILES Rig/Assets/SimpleHumanRagdoll.qml

@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT PlaneShape : public AbstractShape
 {
     Q_OBJECT
@@ -24,5 +26,7 @@ protected:
 private:
     float m_extent = 2000.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // PLANESHAPE_P_H

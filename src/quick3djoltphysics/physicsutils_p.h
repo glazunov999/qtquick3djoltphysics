@@ -12,6 +12,8 @@
 #include <Jolt/Math/Mat44.h>
 #include <Jolt/Geometry/Plane.h>
 
+QT_BEGIN_NAMESPACE
+
 namespace PhysicsUtils {
 
 Q_ALWAYS_INLINE JPH::Vec3 toJoltType(const QVector3D &qvec)
@@ -62,5 +64,7 @@ Q_ALWAYS_INLINE QMatrix4x4 toQtType(const JPH::Mat44Arg &mat)
     return m;
 }
 }
+
+QT_END_NAMESPACE
 
 #endif // PHYSICSUTILS_P_H

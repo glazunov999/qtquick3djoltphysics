@@ -5,6 +5,8 @@
 
 #include <QtQuick3D/private/qquick3dobject_p.h>
 
+QT_BEGIN_NAMESPACE
+
 RagdollPart::RagdollPart(QQuick3DNode *parent)
     : QQuick3DNode(parent)
 {
@@ -246,3 +248,5 @@ JPH::RagdollSettings::Part RagdollPart::createJoltPart(Body::MotionType defaultM
 
     return part;
 }
+
+QT_END_NAMESPACE

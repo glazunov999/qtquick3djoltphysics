@@ -3,6 +3,8 @@
 
 #include <QQuick3DGeometry>
 
+QT_BEGIN_NAMESPACE
+
 class TaperedCylinderGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
@@ -53,5 +55,7 @@ private:
     float m_topDiameter = 100.0f;
     float m_bottomDiameter = 100.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // TAPEREDCYLINDERGEOMETRY_P_H

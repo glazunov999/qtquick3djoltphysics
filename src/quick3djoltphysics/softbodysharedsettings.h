@@ -15,6 +15,8 @@ template <class T> class Ref;
 class SoftBodySharedSettings;
 }
 
+QT_BEGIN_NAMESPACE
+
 class SoftBody;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT SoftBodyVertex : public QObject
@@ -261,5 +263,7 @@ private:
     float m_edgeCompliance = 0.0f;
     float m_bendCompliance = FLT_MAX;
 };
+
+QT_END_NAMESPACE
 
 #endif // SOFTBODYSHAREDSETTINGS_H

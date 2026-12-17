@@ -8,6 +8,8 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>
 
+QT_BEGIN_NAMESPACE
+
 CharacterVirtual::CharacterVirtual(QQuick3DNode *parent) : AbstractPhysicsCharacter(parent)
 {
 }
@@ -403,7 +405,7 @@ void CharacterVirtual::teleport(const QVector3D &position, quint32 objectLayerFi
     m_character->SetPosition(PhysicsUtils::toJoltType(position));
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -433,7 +435,7 @@ void CharacterVirtual::extendedUpdate(float deltaTime, const QVector3D &gravity,
     }
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -479,7 +481,7 @@ bool CharacterVirtual::setShape(float maxPenetrationDepth, quint32 objectLayerFi
     }
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -584,3 +586,5 @@ void CharacterVirtual::emitContactCallbacks()
 
     m_characterContactListener->m_contacts.clear();
 }
+
+QT_END_NAMESPACE

@@ -12,6 +12,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT ConeConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -64,7 +66,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT ConeConstraint : public AbstractTwoBodyPhysics
     Q_PROPERTY(ConeConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(ConeConstraint)
 public:
-    explicit ConeConstraint(QQuick3DNode *parent = nullptr);
+    explicit ConeConstraint(QObject *parent = nullptr);
     ~ConeConstraint() override;
 
     ConeConstraintSettings *settings() const;
@@ -79,5 +81,7 @@ protected:
 private:
     ConeConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // CONECONSTRAINT_P_H

@@ -13,13 +13,4 @@ Column {
     ConstraintSection {
         width: parent.width
     }
-
-    PhysicsNodeSection {
-        width: parent.width
-    }
-
-    NodeSection {
-        width: parent.width
-    }
-
 }

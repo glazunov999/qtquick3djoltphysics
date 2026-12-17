@@ -25,7 +25,7 @@ Item {
     readonly property int pinionNumTeeth: 100
     readonly property int rackNumTeeth: Math.round(
         rackLength * pinionNumTeeth / (2 * Math.PI * pinionRadius))
-    readonly property real rackPinionRatio: rackAndPinionConstraint.ratioFromTeeth(
+    readonly property real rackPinionRatio: rackAndPinionConstraint.getRatioFromTeeth(
         rackNumTeeth, rackLength, pinionNumTeeth)
 
     readonly property var anchor: Qt.vector3d(0, 10, 0)

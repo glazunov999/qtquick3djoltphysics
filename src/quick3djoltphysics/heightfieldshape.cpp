@@ -16,6 +16,8 @@
 
 #include "physicssystem_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class HeightField
 {
 public:
@@ -328,3 +330,5 @@ void HeightFieldShape::updateExtents()
     if (m_extents != prevExt)
         emit extentsChanged(m_extents);
 }
+
+QT_END_NAMESPACE

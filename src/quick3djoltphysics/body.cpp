@@ -1,13 +1,19 @@
 #include "body_p.h"
+#include "abstractphysicsmaterial.h"
+#include "meshshape_p.h"
 #include "physicssystem_p.h"
 #include "physicsutils_p.h"
 
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+#include <Jolt/Physics/Collision/Shape/SubShapeID.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Body/Body.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Core/Memory.h>
 
 #include <QQuaternion>
+
+QT_BEGIN_NAMESPACE
 
 Body::Body(QQuick3DNode *parent) : AbstractPhysicsBody(parent)
 {
@@ -75,14 +81,42 @@ void Body::setMotionType(MotionType motionType)
     if (m_motionType == motionType)
         return;
 
-    if (m_body) {
-        qWarning() << "Warning: Changing 'motionType' after body is initialized will have "
-                      "no effect";
-        return;
+    if (m_body && motionType != MotionType::Static) {
+        if (!m_body->CanBeKinematicOrDynamic()) {
+            qWarning() << "Cannot change a static body to dynamic or kinematic: "
+                          "set 'allowDynamicOrKinematic' before initialization";
+            return;
+        }
+        if (motionType == MotionType::Dynamic && m_body->GetShape()->MustBeStatic()) {
+            qWarning() << "Cannot make a body containing a static shape dynamic";
+            return;
+        }
     }
 
     m_motionType = motionType;
+    if (m_body)
+        m_bodyInterface->SetMotionType(m_body->GetID(), static_cast<JPH::EMotionType>(motionType),
+                                      static_cast<JPH::EActivation>(m_activation));
     emit motionTypeChanged(motionType);
+}
+
+bool Body::allowDynamicOrKinematic() const
+{
+    return m_bodySettings.mAllowDynamicOrKinematic;
+}
+
+void Body::setAllowDynamicOrKinematic(bool allow)
+{
+    if (m_bodySettings.mAllowDynamicOrKinematic == allow)
+        return;
+    if (m_body) {
+        qWarning() << "Warning: Changing 'allowDynamicOrKinematic' after body is initialized "
+                      "will have no effect";
+        return;
+    }
+
+    m_bodySettings.mAllowDynamicOrKinematic = allow;
+    emit allowDynamicOrKinematicChanged(allow);
 }
 
 Body::MotionQuality Body::motionQuality() const
@@ -164,10 +198,7 @@ void Body::setAllowedDOFs(AllowedDOFs allowedDOFs)
         return;
 
     m_allowedDOFs = allowedDOFs;
-    if (m_body) {
-        const auto &massProperties = m_shape->getJoltShape()->GetMassProperties();
-        m_body->GetMotionProperties()->SetMassProperties(static_cast<JPH::EAllowedDOFs>(m_allowedDOFs), massProperties);
-    }
+    updateMassProperties();
 
     emit allowedDOFsChanged(allowedDOFs);
 }
@@ -203,11 +234,7 @@ void Body::setMass(float mass)
         return;
 
     m_mass = mass;
-    if (m_body) {
-        auto massProperties = m_shape->getJoltShape()->GetMassProperties();
-        massProperties.mMass = m_mass;
-        m_body->GetMotionProperties()->SetMassProperties(static_cast<JPH::EAllowedDOFs>(m_allowedDOFs), massProperties);
-    }
+    updateMassProperties();
 
     emit massChanged(mass);
 }
@@ -223,11 +250,7 @@ void Body::setInertia(const QMatrix4x4 &inertia)
         return;
 
     m_inertia = inertia;
-    if (m_body) {
-        auto massProperties = m_shape->getJoltShape()->GetMassProperties();
-        massProperties.mInertia = PhysicsUtils::toJoltType(m_inertia);
-        m_body->GetMotionProperties()->SetMassProperties(static_cast<JPH::EAllowedDOFs>(m_allowedDOFs), massProperties);
-    }
+    updateMassProperties();
 
     emit inertiaChanged(inertia);
 }
@@ -243,7 +266,7 @@ void Body::setOffsetCenterOfMass(const QVector3D &offsetCenterOfMass)
         return;
 
     m_offsetCenterOfMass = offsetCenterOfMass;
-    updateJoltObject();
+    markJoltObjectDirty();
 
     emit offsetCenterOfMassChanged(offsetCenterOfMass);
 }
@@ -383,7 +406,7 @@ void Body::setKinematicPosition(const QVector3D &position)
 
 QQuaternion Body::kinematicRotation() const
 {
-    return m_kinematicRotation.getQuaternionRotation();
+    return m_kinematicRotation.toQuaternion();
 }
 
 void Body::setKinematicRotation(const QQuaternion &rotation)
@@ -392,12 +415,13 @@ void Body::setKinematicRotation(const QQuaternion &rotation)
         return;
 
     m_kinematicRotation = rotation;
-    emit kinematicRotationChanged(rotation);
+    emit kinematicRotationChanged(m_kinematicRotation.toQuaternion());
+    emit kinematicEulerRotationChanged(m_kinematicRotation.toEulerAngles());
 }
 
 QVector3D Body::kinematicEulerRotation() const
 {
-    return m_kinematicRotation.getEulerRotation();
+    return m_kinematicRotation.toEulerAngles();
 }
 
 void Body::setKinematicEulerRotation(const QVector3D &eulerRotation)
@@ -406,7 +430,8 @@ void Body::setKinematicEulerRotation(const QVector3D &eulerRotation)
         return;
 
     m_kinematicRotation = eulerRotation;
-    emit kinematicEulerRotationChanged(eulerRotation);
+    emit kinematicEulerRotationChanged(m_kinematicRotation.toEulerAngles());
+    emit kinematicRotationChanged(m_kinematicRotation.toQuaternion());
 }
 
 QVector3D Body::kinematicPivot() const
@@ -433,8 +458,13 @@ void Body::setSimulationEnabled(bool simulationEnabled)
     if (m_simulationEnabled == simulationEnabled)
         return;
 
+    if (m_joltBodyAttached) {
+        qWarning() << "Warning: Setting 'simulationEnabled' on a part of a ragdoll will have no effect, set it on the ragdoll";
+        return;
+    }
+
     m_simulationEnabled = simulationEnabled;
-    if (m_body && !m_joltBodyAttached) {
+    if (m_body) {
         if (m_simulationEnabled)
             m_bodyInterface->AddBody(m_body->GetID(), static_cast<JPH::EActivation>(m_activation));
         else
@@ -527,6 +557,11 @@ void Body::activate()
         return;
     }
 
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'activate' on a body not in the physics system will have no effect";
+        return;
+    }
+
     m_bodyInterface->ActivateBody(m_body->GetID());
 }
 
@@ -547,6 +582,11 @@ void Body::addForce(const QVector3D &force)
         return;
     }
 
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addForce' on a body not in the physics system will have no effect";
+        return;
+    }
+
     if (m_motionType == MotionType::Dynamic)
         m_bodyInterface->AddForce(m_body->GetID(), PhysicsUtils::toJoltType(force));
 }
@@ -558,6 +598,11 @@ void Body::addForce(const QVector3D &force, const QVector3D &position)
         return;
     }
 
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addForce' on a body not in the physics system will have no effect";
+        return;
+    }
+
     if (m_motionType == MotionType::Dynamic)
         m_bodyInterface->AddForce(m_body->GetID(), PhysicsUtils::toJoltType(force), PhysicsUtils::toJoltType(position));
 }
@@ -566,6 +611,11 @@ void Body::addTorque(const QVector3D &torque)
 {
     if (m_body == nullptr) {
         qWarning() << "Warning: Invoking 'addTorque' before body is initialized will have no effect";
+        return;
+    }
+
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addTorque' on a body not in the physics system will have no effect";
         return;
     }
 
@@ -613,6 +663,11 @@ void Body::addImpulse(const QVector3D &impulse)
         return;
     }
 
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addImpulse' on a body not in the physics system will have no effect";
+        return;
+    }
+
     if (m_motionType == MotionType::Dynamic)
         m_bodyInterface->AddImpulse(m_body->GetID(), PhysicsUtils::toJoltType(impulse));
 }
@@ -621,6 +676,11 @@ void Body::addImpulse(const QVector3D &impulse, const QVector3D &position)
 {
     if (m_body == nullptr) {
         qWarning() << "Warning: Invoking 'addImpulse' before body is initialized will have no effect";
+        return;
+    }
+
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addImpulse' on a body not in the physics system will have no effect";
         return;
     }
 
@@ -635,8 +695,46 @@ void Body::addAngularImpulse(const QVector3D &angularImpulse)
         return;
     }
 
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'addAngularImpulse' on a body not in the physics system will have no effect";
+        return;
+    }
+
     if (m_motionType == MotionType::Dynamic)
         m_bodyInterface->AddAngularImpulse(m_body->GetID(), PhysicsUtils::toJoltType(angularImpulse));
+}
+
+bool Body::applyBuoyancyImpulse(const QVector3D &surfacePosition,
+                                const QVector3D &surfaceNormal,
+                                float buoyancy,
+                                float linearDrag,
+                                float angularDrag,
+                                const QVector3D &fluidVelocity,
+                                const QVector3D &gravity,
+                                float deltaTime)
+{
+    if (m_body == nullptr || m_bodyInterface == nullptr) {
+        qWarning() << "Warning: Invoking 'applyBuoyancyImpulse' before body is initialized will have no effect";
+        return false;
+    }
+
+    if (!m_body->IsInBroadPhase()) {
+        qWarning() << "Warning: Invoking 'applyBuoyancyImpulse' on a body not in the physics system will have no effect";
+        return false;
+    }
+
+    if (m_motionType != MotionType::Dynamic)
+        return false;
+
+    return m_bodyInterface->ApplyBuoyancyImpulse(m_body->GetID(),
+                                                 PhysicsUtils::toJoltType(surfacePosition),
+                                                 PhysicsUtils::toJoltType(surfaceNormal),
+                                                 buoyancy,
+                                                 linearDrag,
+                                                 angularDrag,
+                                                 PhysicsUtils::toJoltType(fluidVelocity),
+                                                 PhysicsUtils::toJoltType(gravity),
+                                                 deltaTime);
 }
 
 void Body::setPositionAndRotation(const QVector3D &position, const QVector3D &eulerRotation, Activation activation)
@@ -666,6 +764,45 @@ void Body::notifyShapeChanged(const QVector3D &previousCenterOfMass, bool update
                                         PhysicsUtils::toJoltType(previousCenterOfMass),
                                         updateMassProperties,
                                         static_cast<JPH::EActivation>(m_activation));
+}
+
+AbstractPhysicsMaterial *Body::getMaterial(quint32 subShapeID) const
+{
+    if (m_body == nullptr)
+        return m_shape != nullptr ? m_shape->getMaterial(subShapeID) : nullptr;
+
+    JPH::SubShapeID joltSubShapeID;
+    joltSubShapeID.SetValue(subShapeID);
+    return AbstractPhysicsMaterial::fromJolt(m_body->GetShape()->GetMaterial(joltSubShapeID));
+}
+
+QVector3D Body::getWorldSpaceSurfaceNormal(quint32 subShapeID, const QVector3D &position) const
+{
+    if (m_body == nullptr)
+        return {};
+
+    JPH::SubShapeID joltSubShapeID;
+    joltSubShapeID.SetValue(subShapeID);
+    return PhysicsUtils::toQtType(m_body->GetWorldSpaceSurfaceNormal(joltSubShapeID,
+                                                                    PhysicsUtils::toJoltType(position)));
+}
+
+QVector4D Body::getTriangleAttribute(MeshShape::Attribute attribute, quint32 subShapeID,
+                                     const QVector3D &hitPos) const
+{
+    auto *meshShape = qobject_cast<MeshShape *>(m_shape);
+    if (meshShape == nullptr)
+        return {};
+
+    QVector3D localPos = hitPos;
+    if (m_body != nullptr) {
+        const JPH::RVec3 worldPosition(PhysicsUtils::toJoltType(hitPos));
+        localPos = PhysicsUtils::toQtType(JPH::Vec3(m_body->GetInverseCenterOfMassTransform() * worldPosition));
+    } else {
+        localPos = mapPositionFromScene(hitPos);
+    }
+
+    return meshShape->getTriangleAttribute(attribute, subShapeID, localPos);
 }
 
 static QMatrix4x4 calculateKinematicNodeTransform(QQuick3DNode *node,
@@ -765,8 +902,12 @@ void Body::updateJoltObject()
         return;
     }
 
+    if (!shape->MustBeStatic())
+        shape = new JPH::OffsetCenterOfMassShape(shape, PhysicsUtils::toJoltType(m_offsetCenterOfMass));
+
     if (m_body) {
-        m_bodyInterface->SetShape(m_body->GetID(), shape, true, static_cast<JPH::EActivation>(m_activation));
+        m_bodyInterface->SetShape(m_body->GetID(), shape, false, static_cast<JPH::EActivation>(m_activation));
+        updateMassProperties();
         return;
     }
 
@@ -782,9 +923,6 @@ void Body::updateJoltObject()
         setMass(1.0);
         setInertia(QMatrix4x4());
     }
-
-    if (!shape->MustBeStatic())
-        shape = new JPH::OffsetCenterOfMassShape(shape, PhysicsUtils::toJoltType(m_offsetCenterOfMass));
 
     m_bodySettings.SetShape(shape);
     m_bodySettings.mMotionType = static_cast<JPH::EMotionType>(m_motionType);
@@ -817,6 +955,21 @@ void Body::updateJoltObject()
 
     m_bodyID = m_body->GetID().GetIndexAndSequenceNumber();
     emit bodyIDChanged(m_bodyID);
+}
+
+void Body::updateMassProperties()
+{
+    if (m_body == nullptr || m_body->GetMotionPropertiesUnchecked() == nullptr)
+        return;
+
+    JPH::BodyCreationSettings settings;
+    settings.SetShape(m_body->GetShape());
+    settings.mOverrideMassProperties = static_cast<JPH::EOverrideMassProperties>(m_overrideMassProperties);
+    settings.mMassPropertiesOverride.mMass = m_mass;
+    settings.mMassPropertiesOverride.mInertia = PhysicsUtils::toJoltType(m_inertia);
+
+    m_body->GetMotionPropertiesUnchecked()->SetMassProperties(static_cast<JPH::EAllowedDOFs>(m_allowedDOFs),
+                                                             settings.GetMassProperties());
 }
 
 void Body::updateCollisionGroup()
@@ -894,6 +1047,11 @@ void Body::sync()
     if (m_body == nullptr || m_joltBodyAttached)
         return;
 
+    if (m_motionType == MotionType::Static) {
+        AbstractPhysicsBody::sync();
+        return;
+    }
+
     const auto pos = m_bodyInterface->GetPosition(m_body->GetID());
     const auto rotation = m_bodyInterface->GetRotation(m_body->GetID());
     const auto qtRotation = PhysicsUtils::toQtType(rotation);
@@ -912,3 +1070,5 @@ void Body::sync()
 
     AbstractPhysicsBody::sync();
 }
+
+QT_END_NAMESPACE

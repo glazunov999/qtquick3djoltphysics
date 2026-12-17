@@ -15,6 +15,8 @@ namespace JPH {
 class Body;
 }
 
+QT_BEGIN_NAMESPACE
+
 class QQuick3DNode;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractTwoBodyPhysicsConstraintSettings : public AbstractPhysicsConstraintSettings
@@ -62,7 +64,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractTwoBodyPhysicsConstraint : public Abst
     QML_NAMED_ELEMENT(PhysicsTwoBodyConstraint)
     QML_UNCREATABLE("abstract interface")
 public:
-    explicit AbstractTwoBodyPhysicsConstraint(QQuick3DNode *parent = nullptr);
+    explicit AbstractTwoBodyPhysicsConstraint(QObject *parent = nullptr);
     ~AbstractTwoBodyPhysicsConstraint() override;
 
     Body *body1() const;
@@ -84,8 +86,9 @@ protected:
     Body *m_body2 = nullptr;
 
 private:
-    QMetaObject::Connection m_body1SignalConnection;
-    QMetaObject::Connection m_body2SignalConnection;
+    void onBodyDestroyed(QObject *body);
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTTWOBODYPHYSICSCONSTRAINT_P_H

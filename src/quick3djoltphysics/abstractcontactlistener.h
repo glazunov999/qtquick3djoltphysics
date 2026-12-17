@@ -13,6 +13,8 @@ namespace JPH {
 class ContactListener;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractContactListener : public QObject
 {
     Q_OBJECT
@@ -37,6 +39,8 @@ public:
         QVector3D penetrationAxis;
         float penetrationDepth;
         quint32 bodyID2;
+        quint32 subShapeID1 = ~quint32(0);
+        quint32 subShapeID2 = ~quint32(0);
     };
 
     struct ContactManifold
@@ -44,6 +48,8 @@ public:
         QVector3D baseOffset;
         QVector3D worldSpaceNormal;
         float penetrationDepth;
+        quint32 subShapeID1 = ~quint32(0);
+        quint32 subShapeID2 = ~quint32(0);
         QList<QVector3D> relativeContactPointsOn1;
         QList<QVector3D> relativeContactPointsOn2;
     };
@@ -65,6 +71,8 @@ public:
     {
         quint32 bodyID1;
         quint32 bodyID2;
+        quint32 subShapeID1 = ~quint32(0);
+        quint32 subShapeID2 = ~quint32(0);
         bool isBodyID1Sensor;
         bool isBodyID2Sensor;
         ContactManifold manifold;
@@ -95,5 +103,7 @@ private:
     QList<BodyContact> m_enteredBodyContacts;
     QList<BodyContact> m_exitedBodyContacts;
 };
+
+QT_END_NAMESPACE
 
 #endif // CONTACTLISTENER_P_H

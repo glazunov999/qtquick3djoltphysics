@@ -14,6 +14,8 @@
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Skeleton/SkeletonMapper.h>
 
+QT_BEGIN_NAMESPACE
+
 class Ragdoll;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT SkeletonMapper : public QObject
@@ -81,5 +83,7 @@ private:
     JPH::Ref<JPH::Skeleton> m_renderJoltSkeleton;
     JPH::Ref<JPH::SkeletonMapper> m_mapper;
 };
+
+QT_END_NAMESPACE
 
 #endif // SKELETONMAPPER_P_H

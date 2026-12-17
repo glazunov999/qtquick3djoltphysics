@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 CylinderShape::CylinderShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -67,3 +69,5 @@ void CylinderShape::createJoltShape()
     m_joltShape = new JPH::CylinderShape(m_height * 0.5f, m_diameter * 0.5f, m_convexRadius);
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

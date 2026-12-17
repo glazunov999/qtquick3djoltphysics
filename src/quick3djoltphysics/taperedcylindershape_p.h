@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT TaperedCylinderShape : public AbstractShape
 {
     Q_OBJECT
@@ -42,5 +44,7 @@ private:
     float m_bottomDiameter = 1.0f;
     float m_convexRadius = 0.05f;
 };
+
+QT_END_NAMESPACE
 
 #endif // TAPEREDCYLINDERSHAPE_P_H

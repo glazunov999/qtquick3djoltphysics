@@ -13,6 +13,8 @@
 
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
+QT_BEGIN_NAMESPACE
+
 class Ragdoll;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT RagdollPart : public QQuick3DNode
@@ -104,5 +106,7 @@ private:
 
     friend class Ragdoll;
 };
+
+QT_END_NAMESPACE
 
 #endif // RAGDOLLPART_P_H

@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+QT_BEGIN_NAMESPACE
+
 DebugGeometry::DebugGeometry()
 {
     setPrimitiveType(QQuick3DGeometry::PrimitiveType::Lines);
@@ -36,3 +38,5 @@ void DebugGeometry::clearGeometry()
     setBounds({}, {});
     QQuick3DGeometry::update();
 }
+
+QT_END_NAMESPACE

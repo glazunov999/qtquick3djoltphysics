@@ -1,5 +1,7 @@
 #include "collisiongroup_p.h"
 
+QT_BEGIN_NAMESPACE
+
 CollisionGroup::CollisionGroup(QObject *parent) : QObject(parent)
 {
 }
@@ -83,3 +85,5 @@ void CollisionGroup::handleGroupFilterTableChange()
     m_collisionGroup.SetGroupFilter(filter);
     emit changed();
 }
+
+QT_END_NAMESPACE

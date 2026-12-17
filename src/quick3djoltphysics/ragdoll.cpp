@@ -12,6 +12,8 @@
 
 #include <utility>
 
+QT_BEGIN_NAMESPACE
+
 template<typename Func>
 void Ragdoll::applyPart(RagdollPart *part, Func &&func) const
 {
@@ -26,7 +28,7 @@ void Ragdoll::applyPart(RagdollPart *part, Func &&func) const
 template<typename Func>
 void Ragdoll::applyParts(Func &&func) const
 {
-    for (RagdollPart *part : std::as_const(m_parts))
+    for (RagdollPart *part : m_parts)
         applyPart(part, func);
 }
 
@@ -149,8 +151,17 @@ void Ragdoll::setObjectLayer(int objectLayer)
     emit objectLayerChanged(m_objectLayer);
 
     applyParts([&](RagdollPart *part, JPH::BodyID bodyId) {
-        m_bodyInterface->SetObjectLayer(bodyId, part->resolvedObjectLayer(m_objectLayer));
+        applyObjectLayer(part, bodyId);
     });
+}
+
+void Ragdoll::applyObjectLayer(RagdollPart *part, JPH::BodyID bodyId)
+{
+    const JPH::ObjectLayer objectLayer = part->resolvedObjectLayer(m_objectLayer);
+    if (Body *body = part->body())
+        body->setObjectLayer(objectLayer);
+    else
+        m_bodyInterface->SetObjectLayer(bodyId, objectLayer);
 }
 
 quint32 Ragdoll::collisionGroupId() const
@@ -170,6 +181,44 @@ void Ragdoll::setCollisionGroupId(quint32 collisionGroupId)
 
     m_collisionGroupId = collisionGroupId;
     emit collisionGroupIdChanged(m_collisionGroupId);
+}
+
+bool Ragdoll::disableOverlappingPartCollisions() const
+{
+    return m_disableOverlappingPartCollisions;
+}
+
+void Ragdoll::setDisableOverlappingPartCollisions(bool disableOverlappingPartCollisions)
+{
+    if (m_disableOverlappingPartCollisions == disableOverlappingPartCollisions)
+        return;
+
+    if (m_joltRagdoll != nullptr) {
+        qWarning() << "Warning: Changing 'disableOverlappingPartCollisions' after ragdoll is initialized will have no effect";
+        return;
+    }
+
+    m_disableOverlappingPartCollisions = disableOverlappingPartCollisions;
+    emit disableOverlappingPartCollisionsChanged(m_disableOverlappingPartCollisions);
+}
+
+float Ragdoll::minPartSeparation() const
+{
+    return m_minPartSeparation;
+}
+
+void Ragdoll::setMinPartSeparation(float minPartSeparation)
+{
+    if (qFuzzyCompare(m_minPartSeparation, minPartSeparation))
+        return;
+
+    if (m_joltRagdoll != nullptr) {
+        qWarning() << "Warning: Changing 'minPartSeparation' after ragdoll is initialized will have no effect";
+        return;
+    }
+
+    m_minPartSeparation = minPartSeparation;
+    emit minPartSeparationChanged(m_minPartSeparation);
 }
 
 bool Ragdoll::simulationEnabled() const
@@ -196,8 +245,15 @@ void Ragdoll::setSimulationEnabled(bool simulationEnabled)
 
 void Ragdoll::activate()
 {
-    if (m_joltRagdoll != nullptr)
-        m_joltRagdoll->Activate();
+    if (m_joltRagdoll == nullptr)
+        return;
+
+    if (!m_simulationEnabled) {
+        qWarning() << "Warning: Invoking 'activate' on a ragdoll not in the physics system will have no effect";
+        return;
+    }
+
+    m_joltRagdoll->Activate();
 }
 
 bool Ragdoll::isActive() const
@@ -293,14 +349,26 @@ void Ragdoll::addLinearVelocity(const QVector3D &linearVelocity, bool lockBodies
 
 void Ragdoll::addImpulse(const QVector3D &impulse)
 {
-    if (m_joltRagdoll != nullptr)
-        m_joltRagdoll->AddImpulse(PhysicsUtils::toJoltType(impulse));
+    if (m_joltRagdoll == nullptr)
+        return;
+
+    if (!m_simulationEnabled) {
+        qWarning() << "Warning: Invoking 'addImpulse' on a ragdoll not in the physics system will have no effect";
+        return;
+    }
+
+    m_joltRagdoll->AddImpulse(PhysicsUtils::toJoltType(impulse));
 }
 
 void Ragdoll::addImpulse(const QString &jointName, const QVector3D &impulse, const QVector3D &point)
 {
     if (m_joltRagdoll == nullptr || m_bodyInterface == nullptr)
         return;
+
+    if (!m_simulationEnabled) {
+        qWarning() << "Warning: Invoking 'addImpulse' on a ragdoll not in the physics system will have no effect";
+        return;
+    }
 
     const int idx = jointIndexForName(jointName);
     if (idx < 0)
@@ -315,16 +383,9 @@ void Ragdoll::addImpulse(const QString &jointName, const QVector3D &impulse, con
                                 PhysicsUtils::toJoltType(point));
 }
 
-int Ragdoll::bodyCount() const
-{
-    if (m_joltRagdoll == nullptr)
-        return 0;
-    return int(m_joltRagdoll->GetBodyCount());
-}
-
 Body *Ragdoll::body(const QString &jointName) const
 {
-    for (RagdollPart *part : std::as_const(m_parts)) {
+    for (RagdollPart *part : m_parts) {
         if (part->resolvedJointName() == jointName)
             return part->body();
     }
@@ -375,7 +436,7 @@ void Ragdoll::detachPartBodies()
 
 void Ragdoll::refreshPartBodyMotionTypes() const
 {
-    for (RagdollPart *part : std::as_const(m_parts)) {
+    for (RagdollPart *part : m_parts) {
         if (Body *body = part->body())
             body->refreshMotionTypeFromJolt();
     }
@@ -428,51 +489,52 @@ void Ragdoll::rebuildSkeletonFromParts()
 
     m_skeletonDirty = false;
 
-    QHash<const RagdollPart *, int> partToIndex;
-    partToIndex.reserve(m_parts.size());
-
     QList<RagdollPart *> resolvedParts;
     resolvedParts.reserve(m_parts.size());
 
-    QList<QPair<QString, int>> joints;
-    joints.reserve(m_parts.size());
-
     for (RagdollPart *part : std::as_const(m_parts)) {
-        const QString name = part->resolvedJointName();
-        if (name.isEmpty()) {
+        if (part->resolvedJointName().isEmpty()) {
             qWarning() << "Ragdoll: part with empty jointName/objectName skipped";
             continue;
         }
-
-        partToIndex.insert(part, joints.size());
         resolvedParts.append(part);
-        joints.append(qMakePair(name, -1));
     }
 
-    for (int i = 0; i < resolvedParts.size(); ++i) {
-        int parentIndex = -1;
-        for (QQuick3DNode *node = resolvedParts.at(i)->parentNode(); node != nullptr;
-             node = node->parentNode()) {
-            if (auto *parentPart = qobject_cast<RagdollPart *>(node)) {
-                const auto it = partToIndex.constFind(parentPart);
-                if (it != partToIndex.cend()) {
-                    parentIndex = it.value();
-                    break;
-                }
-            }
-        }
-        joints[i].second = parentIndex;
-    }
-
-    if (joints.isEmpty()) {
+    if (resolvedParts.isEmpty()) {
         m_skeleton = nullptr;
         return;
     }
 
-    auto skeleton = new JPH::Skeleton;
-    for (const auto &entry : joints) {
-        const QByteArray name = entry.first.toUtf8();
-        skeleton->AddJoint(name.constData(), entry.second);
+    QHash<const RagdollPart *, int> partToIndex;
+    partToIndex.reserve(resolvedParts.size());
+    for (int i = 0; i < resolvedParts.size(); ++i)
+        partToIndex.insert(resolvedParts.at(i), i);
+
+    JPH::Ref<JPH::Skeleton> skeleton = new JPH::Skeleton;
+    for (int i = 0; i < resolvedParts.size(); ++i) {
+        const RagdollPart *part = resolvedParts.at(i);
+        int parentIndex = -1;
+        for (QQuick3DNode *node = part->parentNode(); node != nullptr; node = node->parentNode()) {
+            auto *parentPart = qobject_cast<RagdollPart *>(node);
+            if (parentPart == nullptr)
+                continue;
+            const auto it = partToIndex.constFind(parentPart);
+            if (it != partToIndex.cend()) {
+                parentIndex = it.value();
+                break;
+            }
+        }
+
+        if (parentIndex > i) {
+            qWarning() << "Ragdoll: part" << part->resolvedJointName() << "is listed before its parent"
+                       << resolvedParts.at(parentIndex)->resolvedJointName()
+                       << "in parts, list parents first";
+            m_skeleton = nullptr;
+            return;
+        }
+
+        const QByteArray name = part->resolvedJointName().toUtf8();
+        skeleton->AddJoint(name.constData(), parentIndex);
     }
     skeleton->CalculateParentJointIndices();
     m_skeleton = skeleton;
@@ -489,7 +551,7 @@ JPH::Ref<JPH::RagdollSettings> Ragdoll::createJoltSettings() const
     settings->mSkeleton = m_skeleton;
     settings->mParts.resize(m_skeleton->GetJointCount());
 
-    for (const RagdollPart *part : std::as_const(m_parts)) {
+    for (const RagdollPart *part : m_parts) {
         const QString name = part->resolvedJointName();
         if (name.isEmpty()) {
             qWarning() << "Ragdoll: part with empty jointName/objectName skipped";
@@ -506,10 +568,12 @@ JPH::Ref<JPH::RagdollSettings> Ragdoll::createJoltSettings() const
         settings->mParts[jointIndex] = part->createJoltPart(m_motionType, m_motionQuality, m_objectLayer);
     }
 
+    bool complete = true;
     for (int i = 0; i < m_skeleton->GetJointCount(); ++i) {
         if (settings->mParts[i].GetShape() == nullptr) {
             qWarning() << "Ragdoll: missing part for joint"
                        << m_skeleton->GetJoint(i).mName.c_str();
+            complete = false;
         }
     }
 
@@ -517,7 +581,15 @@ JPH::Ref<JPH::RagdollSettings> Ragdoll::createJoltSettings() const
         qWarning() << "Ragdoll: Stabilize failed";
 
     settings->CalculateConstraintPriorities();
-    settings->DisableParentChildCollisions();
+    if (m_disableOverlappingPartCollisions && complete) {
+        JPH::Array<JPH::Mat44> restPose;
+        restPose.reserve(settings->mParts.size());
+        for (const auto &part : settings->mParts)
+            restPose.push_back(JPH::Mat44::sRotationTranslation(part.mRotation, JPH::Vec3(part.mPosition)));
+        settings->DisableParentChildCollisions(restPose.data(), m_minPartSeparation);
+    } else {
+        settings->DisableParentChildCollisions();
+    }
     settings->CalculateBodyIndexToConstraintIndex();
 
     return settings;
@@ -554,7 +626,7 @@ void Ragdoll::connectPart(RagdollPart *part)
     });
     connect(part, &RagdollPart::objectLayerChanged, this, [this, part] {
         applyPart(part, [&](RagdollPart *p, JPH::BodyID bodyId) {
-            m_bodyInterface->SetObjectLayer(bodyId, p->resolvedObjectLayer(m_objectLayer));
+            applyObjectLayer(p, bodyId);
         });
     });
     connect(part, &QObject::objectNameChanged, this, [this] { handlePartChange(); });
@@ -677,3 +749,5 @@ void Ragdoll::sync()
         part->syncFromScene(scenePosition, sceneRotation);
     }
 }
+
+QT_END_NAMESPACE

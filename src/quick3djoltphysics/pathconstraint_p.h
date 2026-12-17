@@ -15,6 +15,8 @@
 #include <QVector3D>
 #include <QQuaternion>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT PathConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -92,7 +94,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT PathConstraint : public AbstractTwoBodyPhysics
     Q_PROPERTY(float targetPathFraction READ targetPathFraction WRITE setTargetPathFraction NOTIFY targetPathFractionChanged)
     QML_NAMED_ELEMENT(PathConstraint)
 public:
-    explicit PathConstraint(QQuick3DNode *parent = nullptr);
+    explicit PathConstraint(QObject *parent = nullptr);
     ~PathConstraint() override;
 
     enum class MotorState {
@@ -135,5 +137,7 @@ private:
     float m_targetVelocity = 0.0f;
     float m_targetPathFraction = 0.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // PATHCONSTRAINT_P_H

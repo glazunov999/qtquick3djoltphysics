@@ -4,6 +4,8 @@
 
 #include <Jolt/Jolt.h>
 
+QT_BEGIN_NAMESPACE
+
 namespace {
 
 JPH::SkeletonPose::Mat44Vector toAbsoluteWorldSpace(const JPH::SkeletonPose &pose)
@@ -186,8 +188,8 @@ bool SkeletonMapper::initialize()
         return false;
     }
 
-    const int ragdollJointCount = int(m_ragdollJoltSkeleton->GetJointCount());
-    const int renderJointCount = int(m_renderJoltSkeleton->GetJointCount());
+    const int ragdollJointCount = static_cast<int>(m_ragdollJoltSkeleton->GetJointCount());
+    const int renderJointCount = static_cast<int>(m_renderJoltSkeleton->GetJointCount());
     if (ragdollJointCount > renderJointCount) {
         qWarning() << "SkeletonMapper: ragdoll skeleton has more joints than render skeleton"
                    << "(" << ragdollJointCount << ">" << renderJointCount << ")";
@@ -204,13 +206,14 @@ bool SkeletonMapper::initialize()
         return false;
     }
 
-    if (m_neutralPose->m_pose.GetJointMatrices().size() != size_t(ragdollJointCount)) {
+    if (m_neutralPose->m_pose.GetJointMatrices().size() != static_cast<size_t>(ragdollJointCount)) {
         qWarning() << "SkeletonMapper: ragdoll neutral pose has no joint matrices (call getPose first)";
         return false;
     }
 
     m_renderNeutralModelMatrices = Quick3DSkeletonUtils::getModelSpacePose(m_modelNode, m_renderJoints);
-    m_renderNeutralLocalMatrices = Quick3DSkeletonUtils::getLocalSpacePose(m_renderJoints);
+    m_renderNeutralLocalMatrices = Quick3DSkeletonUtils::getLocalSpacePose(m_renderJoints,
+                                                                           m_renderNeutralModelMatrices);
 
     if (m_renderNeutralModelMatrices.size() != renderJointCount) {
         qWarning() << "SkeletonMapper: render neutral pose joint count mismatch";
@@ -254,7 +257,7 @@ void SkeletonMapper::mapReverse(SkeletonPose *ragdollPose)
         return;
     }
 
-    if (ragdollPose->jointCount() != int(m_ragdollJoltSkeleton->GetJointCount())) {
+    if (ragdollPose->jointCount() != static_cast<int>(m_ragdollJoltSkeleton->GetJointCount())) {
         qWarning() << "SkeletonMapper::mapReverse: ragdoll pose joint count mismatch";
         return;
     }
@@ -290,12 +293,12 @@ void SkeletonMapper::map(SkeletonPose *ragdollPose)
         return;
     }
 
-    if (ragdollPose->jointCount() != int(m_ragdollJoltSkeleton->GetJointCount())) {
+    if (ragdollPose->jointCount() != static_cast<int>(m_ragdollJoltSkeleton->GetJointCount())) {
         qWarning() << "SkeletonMapper::map: ragdoll pose joint count mismatch";
         return;
     }
 
-    if (ragdollPose->m_pose.GetJointMatrices().size() != size_t(m_ragdollJoltSkeleton->GetJointCount())) {
+    if (ragdollPose->m_pose.GetJointMatrices().size() != static_cast<size_t>(m_ragdollJoltSkeleton->GetJointCount())) {
         qWarning() << "SkeletonMapper::map: ragdoll pose has no joint matrices (call getPose first)";
         return;
     }
@@ -306,7 +309,7 @@ void SkeletonMapper::map(SkeletonPose *ragdollPose)
     m_mapper->Map(ragdollModelPose.data(),
                   m_renderNeutralLocalMatrices.data(),
                   m_renderModelScratch.data());
-    Quick3DSkeletonUtils::applyModelSpacePose(m_renderJoints, m_renderModelScratch);
+    Quick3DSkeletonUtils::applyModelSpacePose(m_modelNode, m_renderJoints, m_renderModelScratch);
 }
 
 int SkeletonMapper::mappedJointIndex(int ragdollJointIndex) const
@@ -340,3 +343,5 @@ void SkeletonMapper::invalidate()
     if (wasInitialized)
         emit initializedChanged(m_initialized);
 }
+
+QT_END_NAMESPACE

@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <cstring>
 
+QT_BEGIN_NAMESPACE
+
 namespace {
 
 struct VertexPNT
@@ -200,3 +202,5 @@ void SoftBodyMeshGeometry::updateFromSoftBody()
                  QQuick3DGeometry::Attribute::F32Type);
     update();
 }
+
+QT_END_NAMESPACE

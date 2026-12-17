@@ -7,6 +7,8 @@
 #include <Jolt/Physics/Collision/Shape/MutableCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 MutableCompoundShape::MutableCompoundShape(QQuick3DNode *parent) : AbstractCompoundShape(parent)
 {
 }
@@ -102,6 +104,10 @@ void MutableCompoundShape::modifyShapes(bool updateMassProperties)
     notifyBodyShapeChanged(previousCenterOfMass, updateMassProperties);
 }
 
+void MutableCompoundShape::handleChildTransformChange()
+{
+}
+
 void MutableCompoundShape::createJoltShape()
 {
     if (!isComponentComplete() || m_shapes.isEmpty())
@@ -132,3 +138,5 @@ void MutableCompoundShape::notifyBodyShapeChanged(const QVector3D &previousCente
         }
     }
 }
+
+QT_END_NAMESPACE

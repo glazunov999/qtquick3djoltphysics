@@ -12,6 +12,8 @@
 
 #include <QVector3D>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT FixedConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -76,7 +78,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT FixedConstraint : public AbstractTwoBodyPhysic
     Q_PROPERTY(FixedConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(FixedConstraint)
 public:
-    explicit FixedConstraint(QQuick3DNode *parent = nullptr);
+    explicit FixedConstraint(QObject *parent = nullptr);
     ~FixedConstraint() override;
 
     FixedConstraintSettings *settings() const;
@@ -91,5 +93,7 @@ protected:
 private:
     FixedConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // FIXEDCONSTRAINT_P_H

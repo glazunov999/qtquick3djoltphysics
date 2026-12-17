@@ -2,6 +2,8 @@
 
 #include <Jolt/Math/Math.h>
 
+QT_BEGIN_NAMESPACE
+
 PhysicsSettings::PhysicsSettings(QObject *parent) : QObject(parent)
 {
 }
@@ -403,3 +405,5 @@ JPH::PhysicsSettings PhysicsSettings::getJoltPhysicsSettings() const
 {
     return m_physicsSettings;
 }
+
+QT_END_NAMESPACE

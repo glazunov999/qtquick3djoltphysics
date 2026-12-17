@@ -1,5 +1,7 @@
 #include "pathconstraintpath_p.h"
 
+QT_BEGIN_NAMESPACE
+
 PathConstraintPathBase::PathConstraintPathBase(QObject *parent) : QObject(parent)
 {
 }
@@ -20,3 +22,5 @@ void PathConstraintPathBase::setIsLooping(bool isLooping)
     emit isLoopingChanged(m_isLooping);
     emit changed();
 }
+
+QT_END_NAMESPACE

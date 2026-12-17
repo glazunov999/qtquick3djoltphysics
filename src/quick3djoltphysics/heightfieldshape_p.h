@@ -6,6 +6,8 @@
 #include <QUrl>
 #include <QtQuick/private/qquickimage_p.h>
 
+QT_BEGIN_NAMESPACE
+
 class HeightField;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT HeightFieldShape : public AbstractShape
@@ -50,5 +52,7 @@ private:
     bool m_extentsSetExplicitly = false;
     QQuickImage *m_image = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // HEIGHTFIELDSHAPE_P_H

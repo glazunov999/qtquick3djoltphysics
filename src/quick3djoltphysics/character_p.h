@@ -10,6 +10,8 @@
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 #include <Jolt/Physics/Character/Character.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT Character : public AbstractPhysicsCharacter
 {
     Q_OBJECT
@@ -53,5 +55,7 @@ private:
     JPH::Character *m_character = nullptr;
     JPH::CharacterSettings m_characterSettings;
 };
+
+QT_END_NAMESPACE
 
 #endif // CHARACTER_P_H

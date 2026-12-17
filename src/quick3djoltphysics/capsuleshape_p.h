@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT CapsuleShape : public AbstractShape
 {
     Q_OBJECT
@@ -30,5 +32,7 @@ private:
     float m_diameter = 1.0f;
     float m_height = 1.0f;
 };
+
+QT_END_NAMESPACE
 
 #endif // CAPSULESHAPE_P_H

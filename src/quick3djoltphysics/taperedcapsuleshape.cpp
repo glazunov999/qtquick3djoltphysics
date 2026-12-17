@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/Collision/Shape/TaperedCapsuleShape.h>
 
+QT_BEGIN_NAMESPACE
+
 TaperedCapsuleShape::TaperedCapsuleShape(QQuick3DNode *parent) : AbstractShape(parent)
 {
 }
@@ -66,7 +68,8 @@ void TaperedCapsuleShape::createJoltShape()
 {
     JPH::TaperedCapsuleShapeSettings settings(m_height * 0.5f,
                                               m_topDiameter * 0.5f,
-                                              m_bottomDiameter * 0.5f);
+                                              m_bottomDiameter * 0.5f,
+                                              joltMaterial());
     const JPH::ShapeSettings::ShapeResult result = settings.Create();
     if (result.HasError()) {
         qWarning() << "TaperedCapsuleShape: failed to create shape:" << result.GetError().c_str();
@@ -76,3 +79,5 @@ void TaperedCapsuleShape::createJoltShape()
     m_joltShape = result.Get();
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

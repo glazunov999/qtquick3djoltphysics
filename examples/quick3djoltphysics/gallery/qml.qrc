@@ -5,6 +5,7 @@
         <file>StartupView.qml</file>
         <file>SampleCameraController.qml</file>
         <file>SampleCharacterCameraController.qml</file>
+        <file>SampleCameraVehicleController.qml</file>
         <file>CustomSlider.qml</file>
         <file>CustomLabel.qml</file>
         <file>CustomCheckBox.qml</file>
@@ -27,6 +28,7 @@
         <file>General/ChangeObjectLayerTest.qml</file>
         <file>General/ChangeShapeTest.qml</file>
         <file>General/ContactListenerTest.qml</file>
+        <file>General/ConveyorBeltTest.qml</file>
         <file>General/ContactManifoldTest.qml</file>
         <file>General/DampingTest.qml</file>
         <file>General/FrictionTest.qml</file>
@@ -77,6 +79,9 @@
         <file>SoftBody/SoftBodyRestitutionTest.qml</file>
         <file>SoftBody/SoftBodyContactListenerTest.qml</file>
         <file>SoftBody/SoftBodyPressureTest.qml</file>
+        <file>Water/WaterTest.qml</file>
+        <file>Vehicle/VehicleConstraintTest.qml</file>
+        <file>Vehicle/MotorcycleTest.qml</file>
         <file>meshes/Cube.mesh</file>
         <file>images/qt_logo.png</file>
         <file>images/icon_settings.png</file>

@@ -1,10 +1,7 @@
 #ifndef ABSTRACTCONSTRAINT_P_H
 #define ABSTRACTCONSTRAINT_P_H
 
-#include "abstractphysicsnode_p.h"
-
 #include <QtQuick3DJoltPhysics/qtquick3djoltphysicsglobal.h>
-#include <QtQuick3D/private/qquick3dnode_p.h>
 
 #include <QtQml/QQmlEngine>
 #include <QObject>
@@ -15,7 +12,10 @@
 
 namespace JPH {
 class Constraint;
+class PhysicsSystem;
 }
+
+QT_BEGIN_NAMESPACE
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractPhysicsConstraintSettings : public QObject
 {
@@ -66,19 +66,35 @@ protected:
     float m_drawConstraintSize = 1.0f;
 };
 
-class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractPhysicsConstraint : public AbstractPhysicsNode
+class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractPhysicsConstraint : public QObject
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(PhysicsConstraint)
     QML_UNCREATABLE("abstract interface")
 public:
-    explicit AbstractPhysicsConstraint(QQuick3DNode *parent = nullptr);
+    explicit AbstractPhysicsConstraint(QObject *parent = nullptr);
     ~AbstractPhysicsConstraint() override;
 
 protected:
-    void cleanup() override;
+    virtual void updateJoltObject() = 0;
+    virtual void cleanup();
+    virtual void sync();
 
+    void markJoltObjectDirty();
+
+    JPH::PhysicsSystem *m_jolt = nullptr;
     JPH::Constraint *m_constraint = nullptr;
+
+private:
+    void init(JPH::PhysicsSystem *jolt);
+    void rebuildJoltObjectIfDirty();
+
+    bool m_joltObjectDirty = false;
+    bool m_removed = false;
+
+    friend class PhysicsSystem;
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTCONSTRAINT_P_H

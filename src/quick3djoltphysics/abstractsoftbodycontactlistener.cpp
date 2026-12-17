@@ -5,6 +5,8 @@
 #include <Jolt/Physics/SoftBody/SoftBodyContactListener.h>
 #include <Jolt/Physics/SoftBody/SoftBodyManifold.h>
 
+QT_BEGIN_NAMESPACE
+
 class SoftBodyContactListenerImpl : public JPH::SoftBodyContactListener
 {
 public:
@@ -71,3 +73,5 @@ JPH::SoftBodyContactListener *AbstractSoftBodyContactListener::getJoltSoftBodyCo
 {
     return m_impl;
 }
+
+QT_END_NAMESPACE

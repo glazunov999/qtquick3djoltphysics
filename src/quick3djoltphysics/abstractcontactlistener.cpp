@@ -9,6 +9,8 @@
 
 #include <utility>
 
+QT_BEGIN_NAMESPACE
+
 static inline AbstractContactListener::CollideShapeResult toCollideShapeResultType(const JPH::CollideShapeResult &inCollisionResult)
 {
     AbstractContactListener::CollideShapeResult collisionResult;
@@ -17,6 +19,8 @@ static inline AbstractContactListener::CollideShapeResult toCollideShapeResultTy
     collisionResult.penetrationAxis = PhysicsUtils::toQtType(inCollisionResult.mPenetrationAxis);
     collisionResult.penetrationDepth = inCollisionResult.mPenetrationDepth;
     collisionResult.bodyID2 = inCollisionResult.mBodyID2.GetIndexAndSequenceNumber();
+    collisionResult.subShapeID1 = inCollisionResult.mSubShapeID1.GetValue();
+    collisionResult.subShapeID2 = inCollisionResult.mSubShapeID2.GetValue();
 
     return collisionResult;
 }
@@ -27,11 +31,13 @@ static inline AbstractContactListener::ContactManifold toContactManifoldType(con
     manifold.baseOffset = PhysicsUtils::toQtType(inManifold.mBaseOffset);
     manifold.worldSpaceNormal = PhysicsUtils::toQtType(inManifold.mWorldSpaceNormal);
     manifold.penetrationDepth = inManifold.mPenetrationDepth;
+    manifold.subShapeID1 = inManifold.mSubShapeID1.GetValue();
+    manifold.subShapeID2 = inManifold.mSubShapeID2.GetValue();
 
-    for (const auto &point : std::as_const(inManifold.mRelativeContactPointsOn1))
+    for (const auto &point : inManifold.mRelativeContactPointsOn1)
         manifold.relativeContactPointsOn1.push_back(PhysicsUtils::toQtType(point));
 
-    for (const auto &point : std::as_const(inManifold.mRelativeContactPointsOn2))
+    for (const auto &point : inManifold.mRelativeContactPointsOn2)
         manifold.relativeContactPointsOn2.push_back(PhysicsUtils::toQtType(point));
 
     return manifold;
@@ -79,6 +85,8 @@ public:
         AbstractContactListener::BodyContact bodyContact;
         bodyContact.bodyID1 = inBody1.GetID().GetIndexAndSequenceNumber();
         bodyContact.bodyID2 = inBody2.GetID().GetIndexAndSequenceNumber();
+        bodyContact.subShapeID1 = inCollisionResult.mSubShapeID1.GetValue();
+        bodyContact.subShapeID2 = inCollisionResult.mSubShapeID2.GetValue();
         bodyContact.isBodyID1Sensor = inBody1.IsSensor();
         bodyContact.isBodyID2Sensor = inBody2.IsSensor();
 
@@ -93,6 +101,8 @@ public:
         AbstractContactListener::BodyContact bodyContact;
         bodyContact.bodyID1 = inBody1.GetID().GetIndexAndSequenceNumber();
         bodyContact.bodyID2 = inBody2.GetID().GetIndexAndSequenceNumber();
+        bodyContact.subShapeID1 = inManifold.mSubShapeID1.GetValue();
+        bodyContact.subShapeID2 = inManifold.mSubShapeID2.GetValue();
         bodyContact.isBodyID1Sensor = inBody1.IsSensor();
         bodyContact.isBodyID2Sensor = inBody2.IsSensor();
         bodyContact.manifold = manifold;
@@ -110,6 +120,8 @@ public:
         AbstractContactListener::BodyContact bodyContact;
         bodyContact.bodyID1 = inBody1.GetID().GetIndexAndSequenceNumber();
         bodyContact.bodyID2 = inBody2.GetID().GetIndexAndSequenceNumber();
+        bodyContact.subShapeID1 = inManifold.mSubShapeID1.GetValue();
+        bodyContact.subShapeID2 = inManifold.mSubShapeID2.GetValue();
         bodyContact.isBodyID1Sensor = inBody1.IsSensor();
         bodyContact.isBodyID2Sensor = inBody2.IsSensor();
         bodyContact.manifold = manifold;
@@ -124,6 +136,8 @@ public:
         AbstractContactListener::BodyContact bodyContact;
         bodyContact.bodyID1 = inSubShapePair.GetBody1ID().GetIndexAndSequenceNumber();
         bodyContact.bodyID2 = inSubShapePair.GetBody2ID().GetIndexAndSequenceNumber();
+        bodyContact.subShapeID1 = inSubShapePair.GetSubShapeID1().GetValue();
+        bodyContact.subShapeID2 = inSubShapePair.GetSubShapeID2().GetValue();
         bodyContact.isBodyID1Sensor = false;
         bodyContact.isBodyID2Sensor = false;
 
@@ -168,3 +182,5 @@ JPH::ContactListener *AbstractContactListener::getJoltContactListener() const
 {
     return m_impl;
 }
+
+QT_END_NAMESPACE

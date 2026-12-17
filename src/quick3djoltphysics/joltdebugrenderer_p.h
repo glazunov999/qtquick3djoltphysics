@@ -6,6 +6,8 @@
 
 #include <Jolt/Renderer/DebugRendererSimple.h>
 
+QT_BEGIN_NAMESPACE
+
 class JoltDebugRenderer final : public JPH::DebugRendererSimple
 {
 public:
@@ -34,5 +36,7 @@ public:
 private:
     QVector<DebugLineVertex> m_vertices;
 };
+
+QT_END_NAMESPACE
 
 #endif // JOLTDEBUGRENDERER_P_H

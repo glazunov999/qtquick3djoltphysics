@@ -1,9 +1,12 @@
 #include "abstractphysicscharacter_p.h"
+#include "abstractphysicsmaterial.h"
 #include "physicsutils_p.h"
 #include "physicssystem_p.h"
 
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+
+QT_BEGIN_NAMESPACE
 
 AbstractPhysicsCharacter::AbstractPhysicsCharacter(QQuick3DNode *parent) : AbstractPhysicsBody(parent)
 {
@@ -114,6 +117,22 @@ AbstractPhysicsBody *AbstractPhysicsCharacter::getGroundBody() const
     return nullptr;
 }
 
+AbstractPhysicsMaterial *AbstractPhysicsCharacter::getGroundMaterial() const
+{
+    if (character() == nullptr)
+        return nullptr;
+
+    return AbstractPhysicsMaterial::fromJolt(character()->GetGroundMaterial());
+}
+
+quint32 AbstractPhysicsCharacter::getGroundSubShapeID() const
+{
+    if (character() == nullptr)
+        return ~quint32(0);
+
+    return character()->GetGroundSubShapeID().GetValue();
+}
+
 void AbstractPhysicsCharacter::handleUpChanged()
 {
     if (character() == nullptr)
@@ -121,3 +140,5 @@ void AbstractPhysicsCharacter::handleUpChanged()
 
     character()->SetUp(PhysicsUtils::toJoltType(up()));
 }
+
+QT_END_NAMESPACE

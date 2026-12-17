@@ -6,6 +6,8 @@
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 ConvexHullShape::ConvexHullShape(QQuick3DNode *parent) : MeshShape(parent)
 {
 }
@@ -21,7 +23,11 @@ void ConvexHullShape::createJoltShape()
     if (!convexHullShapeSettings)
         return;
 
+    convexHullShapeSettings->mMaterial = joltMaterial();
+
     auto shapeResult = convexHullShapeSettings->Create();
     m_joltShape = shapeResult.Get();
     m_joltShape = new JPH::ScaledShape(m_joltShape, PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

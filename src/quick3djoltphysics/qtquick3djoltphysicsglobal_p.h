@@ -15,6 +15,8 @@
 #include "qtquick3djoltphysicsglobal.h"
 #include <QQmlEngine>
 
+QT_BEGIN_NAMESPACE
+
 namespace Quick3dJoltPhysics
 {
     Q_NAMESPACE_EXPORT(Q_QUICK3DJOLTPHYSICS_EXPORT)
@@ -38,5 +40,7 @@ namespace Quick3dJoltPhysics
     };
     Q_ENUM_NS(CollectFacesMode)
 }
+
+QT_END_NAMESPACE
 
 #endif // QTQUICK3DJOLTPHYSICSGLOBAL_P_H

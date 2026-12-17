@@ -25,6 +25,22 @@ Section {
 
                 ExpandingSpacer {}
             }
+
+            PropertyLabel {
+                text: qsTr("Per Triangle User Data")
+                tooltip: qsTr("Store the original triangle index and expose it through getTriangleUserData and getTriangleAttribute.")
+            }
+
+            SecondColumnLayout {
+                CheckBox {
+                    text: backendValues.perTriangleUserData.valueToString
+                    backendValue: backendValues.perTriangleUserData
+                    implicitWidth: StudioTheme.Values.twoControlColumnWidth
+                                    + StudioTheme.Values.actionIndicatorWidth
+                }
+
+                ExpandingSpacer {}
+            }
         }
     
 }

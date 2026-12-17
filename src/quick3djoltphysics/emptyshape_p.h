@@ -3,6 +3,8 @@
 
 #include "abstractshape_p.h"
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT EmptyShape : public AbstractShape
 {
     Q_OBJECT
@@ -14,5 +16,7 @@ public:
 protected:
     void createJoltShape() override;
 };
+
+QT_END_NAMESPACE
 
 #endif // EMPTYSHAPE_P_H

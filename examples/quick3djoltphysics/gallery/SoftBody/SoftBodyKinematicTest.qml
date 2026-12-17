@@ -49,12 +49,12 @@ Item {
             checkActiveEdges: AppSettings.checkActiveEdges
         }
 
-        onBeforeFrameDone: (deltaTime) => updateKinematicVertex()
+        onFrameDone: updateKinematicVertex()
     }
 
 
     function updateKinematicVertex() {
-        const comZ = softBody.centerOfMassPosition().z
+        const comZ = softBody.getCenterOfMassPosition().z
         if (comZ >= kinematicLimitZ)
             softBody.setVertexVelocity(0, Qt.vector3d(0, 0, -kinematicSpeed))
         else if (comZ <= -kinematicLimitZ)

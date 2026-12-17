@@ -31,7 +31,7 @@ Item {
         objectLayerPairFilter: ExampleObjectLayerPairFilter {}
         broadPhaseLayer: ExampleBroadPhaseLayer {}
         objectVsBroadPhaseLayerFilter: ExampleObjectVsBroadPhaseLayerFilter {}
-        onBeforeFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
+        onFrameDone: (deltaTime) => prePhysicsUpdate(deltaTime)
         settings: PhysicsSettings {
             numVelocitySteps: Math.round(AppSettings.numVelocitySteps)
             numPositionSteps: Math.round(AppSettings.numPositionSteps)

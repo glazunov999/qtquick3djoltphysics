@@ -16,6 +16,8 @@ namespace JPH {
 class Ragdoll;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT SkeletonPose : public QObject
 {
     Q_OBJECT
@@ -36,8 +38,8 @@ public:
 
     Q_INVOKABLE void setJointRotation(int jointIndex, const QQuaternion &rotation);
     Q_INVOKABLE void setJointTranslation(int jointIndex, const QVector3D &translation);
-    Q_INVOKABLE QQuaternion jointRotation(int jointIndex) const;
-    Q_INVOKABLE QVector3D jointTranslation(int jointIndex) const;
+    Q_INVOKABLE QQuaternion getJointRotation(int jointIndex) const;
+    Q_INVOKABLE QVector3D getJointTranslation(int jointIndex) const;
 
     Q_INVOKABLE void setJointRotationByName(const QString &name, const QQuaternion &rotation);
     Q_INVOKABLE void setJointTranslationByName(const QString &name, const QVector3D &translation);
@@ -59,5 +61,7 @@ private:
     friend class Ragdoll;
     friend class SkeletonMapper;
 };
+
+QT_END_NAMESPACE
 
 #endif // SKELETONPOSE_P_H

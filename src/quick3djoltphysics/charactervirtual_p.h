@@ -11,6 +11,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
+QT_BEGIN_NAMESPACE
+
 class BodyFilter;
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT ExtendedUpdateSettings : public QObject
@@ -144,5 +146,7 @@ private:
 };
 
 Q_DECLARE_METATYPE(ExtendedUpdateSettings)
+
+QT_END_NAMESPACE
 
 #endif // CHARACTERVIRTUAL_P_H

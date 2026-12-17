@@ -15,6 +15,8 @@
 
 #include <cfloat>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT SliderConstraintSettings : public AbstractTwoBodyPhysicsConstraintSettings
 {
     Q_OBJECT
@@ -103,7 +105,7 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT SliderConstraint : public AbstractTwoBodyPhysi
     Q_PROPERTY(SliderConstraintSettings *settings READ settings WRITE setSettings NOTIFY settingsChanged)
     QML_NAMED_ELEMENT(SliderConstraint)
 public:
-    explicit SliderConstraint(QQuick3DNode *parent = nullptr);
+    explicit SliderConstraint(QObject *parent = nullptr);
     ~SliderConstraint() override;
 
     SliderConstraintSettings *settings() const;
@@ -122,5 +124,7 @@ private:
 
     SliderConstraintSettings *m_settings = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // SLIDERCONSTRAINT_P_H

@@ -6,7 +6,10 @@
 #include <QVector3D>
 
 #include "abstractphysicsbody_p.h"
+#include "abstractphysicsmaterial.h"
 #include "softbody_p.h"
+
+QT_BEGIN_NAMESPACE
 
 class Q_QUICK3DJOLTPHYSICS_EXPORT ShapeCastResult
 {
@@ -21,6 +24,9 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT ShapeCastResult
     Q_PROPERTY(QVector3D position READ position CONSTANT)
     Q_PROPERTY(float fraction READ fraction CONSTANT)
     Q_PROPERTY(bool isBackFaceHit READ isBackFaceHit CONSTANT)
+    Q_PROPERTY(quint32 subShapeID1 READ subShapeID1 CONSTANT)
+    Q_PROPERTY(quint32 subShapeID2 READ subShapeID2 CONSTANT)
+    Q_PROPERTY(AbstractPhysicsMaterial *material READ material CONSTANT)
 public:
     ShapeCastResult();
     ShapeCastResult(const QVector3D &contactPointOn1,
@@ -32,7 +38,10 @@ public:
                     SoftBody *softBody2,
                     const QVector3D &position,
                     float fraction,
-                    bool isBackFaceHit);
+                    bool isBackFaceHit,
+                    quint32 subShapeID1,
+                    quint32 subShapeID2,
+                    AbstractPhysicsMaterial *material = nullptr);
 
     QVector3D contactPointOn1() const;
     QVector3D contactPointOn2() const;
@@ -44,6 +53,9 @@ public:
     QVector3D position() const;
     float fraction() const;
     bool isBackFaceHit() const;
+    quint32 subShapeID1() const;
+    quint32 subShapeID2() const;
+    AbstractPhysicsMaterial *material() const;
 
 private:
     QVector3D m_contactPointOn1;
@@ -56,6 +68,11 @@ private:
     QVector3D m_position;
     float m_fraction = 1.0f;
     bool m_isBackFaceHit = false;
+    quint32 m_subShapeID1 = ~quint32(0);
+    quint32 m_subShapeID2 = ~quint32(0);
+    AbstractPhysicsMaterial *m_material = nullptr;
 };
+
+QT_END_NAMESPACE
 
 #endif // SHAPECASTRESULT_P_H

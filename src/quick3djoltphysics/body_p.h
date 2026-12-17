@@ -3,10 +3,12 @@
 
 #include "abstractphysicsbody_p.h"
 #include "collisiongroup_p.h"
+#include "meshshape_p.h"
 
 #include <QtQuick3DJoltPhysics/qtquick3djoltphysicsglobal.h>
 #include <QtQuick3D/private/qquick3dnode_p.h>
 #include <QtQml/QQmlEngine>
+#include <QVector2D>
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/EActivation.h>
@@ -17,12 +19,15 @@ class Body;
 class BodyInterface;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT Body : public AbstractPhysicsBody
 {
     Q_OBJECT
     Q_PROPERTY(bool isSensor READ isSensor WRITE setIsSensor NOTIFY isSensorChanged)
     Q_PROPERTY(CollisionGroup *collisionGroup READ collisionGroup WRITE setCollisionGroup NOTIFY collisionGroupChanged)
     Q_PROPERTY(MotionType motionType READ motionType WRITE setMotionType NOTIFY motionTypeChanged)
+    Q_PROPERTY(bool allowDynamicOrKinematic READ allowDynamicOrKinematic WRITE setAllowDynamicOrKinematic NOTIFY allowDynamicOrKinematicChanged)
     Q_PROPERTY(MotionQuality motionQuality READ motionQuality WRITE setMotionQuality NOTIFY motionQualityChanged)
     Q_PROPERTY(bool enhancedInternalEdgeRemoval READ enhancedInternalEdgeRemoval WRITE setEnhancedInternalEdgeRemoval NOTIFY enhancedInternalEdgeRemovalChanged)
     Q_PROPERTY(int objectLayer READ objectLayer WRITE setObjectLayer NOTIFY objectLayerChanged)
@@ -89,6 +94,8 @@ public:
 
     MotionType motionType() const;
     void setMotionType(MotionType motionType);
+    bool allowDynamicOrKinematic() const;
+    void setAllowDynamicOrKinematic(bool allow);
     MotionQuality motionQuality() const;
     void setMotionQuality(MotionQuality motionQuality);
 
@@ -124,15 +131,6 @@ public:
     void setAngularDamping(float angularDamping);
     float gravityFactor() const;
     void setGravityFactor(float gravityFactor);
-
-    QVector3D staticPosition() const;
-    void setStaticPosition(const QVector3D &position);
-    QQuaternion staticRotation() const;
-    void setStaticRotation(const QQuaternion &rotation);
-    QVector3D staticEulerRotation() const;
-    void setStaticEulerRotation(const QVector3D &eulerRotation);
-    QVector3D staticPivot() const;
-    void setStaticPivot(const QVector3D &pivot);
 
     QVector3D kinematicPosition() const;
     void setKinematicPosition(const QVector3D &position);
@@ -173,14 +171,29 @@ public:
     Q_INVOKABLE void addImpulse(const QVector3D &impulse, const QVector3D &position);
     Q_INVOKABLE void addAngularImpulse(const QVector3D &angularImpulse);
 
+    Q_INVOKABLE bool applyBuoyancyImpulse(const QVector3D &surfacePosition,
+                                          const QVector3D &surfaceNormal,
+                                          float buoyancy,
+                                          float linearDrag,
+                                          float angularDrag,
+                                          const QVector3D &fluidVelocity,
+                                          const QVector3D &gravity,
+                                          float deltaTime);
+
     Q_INVOKABLE void setPositionAndRotation(const QVector3D &position, const QVector3D &eulerRotation, Activation activation = Activation::Activate);
 
     Q_INVOKABLE void notifyShapeChanged(const QVector3D &previousCenterOfMass, bool updateMassProperties = true);
+
+    Q_INVOKABLE AbstractPhysicsMaterial *getMaterial(quint32 subShapeID = ~quint32(0)) const;
+    Q_INVOKABLE QVector3D getWorldSpaceSurfaceNormal(quint32 subShapeID, const QVector3D &position) const;
+    Q_INVOKABLE QVector4D getTriangleAttribute(MeshShape::Attribute attribute, quint32 subShapeID,
+                                               const QVector3D &hitPos) const;
 
 signals:
     void isSensorChanged(bool isSensor);
     void collisionGroupChanged(CollisionGroup *collisionGroup);
     void motionTypeChanged(MotionType motionType);
+    void allowDynamicOrKinematicChanged(bool allow);
     void motionQualityChanged(MotionQuality motionQuality);
 
     void enhancedInternalEdgeRemovalChanged(bool enhancedInternalEdgeRemoval);
@@ -215,6 +228,7 @@ protected:
     void sync() override;
 
 private:
+    void updateMassProperties();
     void updateCollisionGroup();
 
     void attachJoltBody(JPH::PhysicsSystem *jolt, JPH::BodyInterface *bodyInterface, JPH::Body *body);
@@ -255,6 +269,9 @@ private:
     friend class PathConstraint;
     friend class SliderConstraint;
     friend class RackAndPinionConstraint;
+    friend class VehicleConstraint;
 };
+
+QT_END_NAMESPACE
 
 #endif // PHYSICSBODY_P_H

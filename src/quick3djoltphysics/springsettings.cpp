@@ -1,5 +1,7 @@
 #include "springsettings_p.h"
 
+QT_BEGIN_NAMESPACE
+
 static JPH::ESpringMode convertToJoltSpringMode(SpringSettings::SpringMode springMode)
 {
     switch (springMode) {
@@ -93,3 +95,5 @@ JPH::SpringSettings SpringSettings::getJoltSpringSettings() const
     springSettings.mDamping = m_damping;
     return springSettings;
 }
+
+QT_END_NAMESPACE

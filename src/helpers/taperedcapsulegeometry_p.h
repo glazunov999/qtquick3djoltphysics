@@ -3,6 +3,8 @@
 
 #include <QQuick3DGeometry>
 
+QT_BEGIN_NAMESPACE
+
 class TaperedCapsuleGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
@@ -68,5 +70,7 @@ private:
     float m_bottomDiameter = 100.f;
     UvProfile m_uvProfile = UvProfile::Fixed;
 };
+
+QT_END_NAMESPACE
 
 #endif // TAPEREDCAPSULEGEOMETRY_P_H

@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 
+QT_BEGIN_NAMESPACE
+
 StaticCompoundShape::StaticCompoundShape(QQuick3DNode *parent) : AbstractCompoundShape(parent)
 {
 }
@@ -31,3 +33,5 @@ void StaticCompoundShape::createJoltShape()
 
     m_joltShape = new JPH::ScaledShape(shapeResult.Get(), PhysicsUtils::toJoltType(physicsScale()));
 }
+
+QT_END_NAMESPACE

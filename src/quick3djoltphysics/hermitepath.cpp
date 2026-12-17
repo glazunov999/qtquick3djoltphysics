@@ -3,6 +3,8 @@
 
 #include <utility>
 
+QT_BEGIN_NAMESPACE
+
 HermitePathPoint::HermitePathPoint(QObject *parent) : QObject(parent)
 {
 }
@@ -95,7 +97,7 @@ JPH::Ref<JPH::PathConstraintPath> HermitePath::createJoltPath() const
     auto *hermitePath = new JPH::PathConstraintPathHermite();
     hermitePath->SetIsLooping(m_isLooping);
 
-    for (const auto *point : std::as_const(m_points)) {
+    for (const auto *point : m_points) {
         hermitePath->AddPoint(PhysicsUtils::toJoltType(point->position()),
                               PhysicsUtils::toJoltType(point->tangent()),
                               PhysicsUtils::toJoltType(point->normal()));
@@ -128,3 +130,5 @@ void HermitePath::clearPoints(QQmlListProperty<HermitePathPoint> *list)
     auto *self = static_cast<HermitePath *>(list->object);
     self->clearAllPoints();
 }
+
+QT_END_NAMESPACE

@@ -1,7 +1,12 @@
 #include "abstractphysicsconstraint_p.h"
+#include "physicssystem_p.h"
+
+#include <QtCore/qnumeric.h>
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+
+QT_BEGIN_NAMESPACE
 
 AbstractPhysicsConstraintSettings::AbstractPhysicsConstraintSettings(QObject *parent)
     : QObject(parent)
@@ -94,19 +99,53 @@ void AbstractPhysicsConstraintSettings::applyBaseSettings(JPH::ConstraintSetting
     settings.mDrawConstraintSize = m_drawConstraintSize;
 }
 
-AbstractPhysicsConstraint::AbstractPhysicsConstraint(QQuick3DNode *parent) : AbstractPhysicsNode(parent)
+AbstractPhysicsConstraint::AbstractPhysicsConstraint(QObject *parent)
+    : QObject(parent)
 {
+    PhysicsSystem::registerConstraint(this);
 }
 
 AbstractPhysicsConstraint::~AbstractPhysicsConstraint()
 {
     cleanup();
+    PhysicsSystem::deregisterConstraint(this);
 }
 
 void AbstractPhysicsConstraint::cleanup()
 {
-    if (m_constraint)
+    if (m_constraint != nullptr && m_jolt != nullptr)
         m_jolt->RemoveConstraint(m_constraint);
 
     m_constraint = nullptr;
 }
+
+void AbstractPhysicsConstraint::sync() { }
+
+void AbstractPhysicsConstraint::markJoltObjectDirty()
+{
+    if (m_removed)
+        return;
+
+    m_joltObjectDirty = true;
+}
+
+void AbstractPhysicsConstraint::rebuildJoltObjectIfDirty()
+{
+    if (!m_joltObjectDirty || m_removed || m_jolt == nullptr)
+        return;
+
+    m_joltObjectDirty = false;
+    updateJoltObject();
+}
+
+void AbstractPhysicsConstraint::init(JPH::PhysicsSystem *jolt)
+{
+    Q_ASSERT(jolt);
+
+    m_jolt = jolt;
+    m_joltObjectDirty = false;
+
+    updateJoltObject();
+}
+
+QT_END_NAMESPACE

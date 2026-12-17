@@ -21,6 +21,8 @@ class Ragdoll;
 class RagdollSettings;
 }
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT Ragdoll : public AbstractPhysicsNode
 {
     Q_OBJECT
@@ -29,13 +31,13 @@ class Q_QUICK3DJOLTPHYSICS_EXPORT Ragdoll : public AbstractPhysicsNode
     Q_PROPERTY(Body::MotionQuality motionQuality READ motionQuality WRITE setMotionQuality NOTIFY motionQualityChanged)
     Q_PROPERTY(int objectLayer READ objectLayer WRITE setObjectLayer NOTIFY objectLayerChanged)
     Q_PROPERTY(quint32 collisionGroupId READ collisionGroupId WRITE setCollisionGroupId NOTIFY collisionGroupIdChanged)
+    Q_PROPERTY(bool disableOverlappingPartCollisions READ disableOverlappingPartCollisions WRITE setDisableOverlappingPartCollisions NOTIFY disableOverlappingPartCollisionsChanged)
+    Q_PROPERTY(float minPartSeparation READ minPartSeparation WRITE setMinPartSeparation NOTIFY minPartSeparationChanged)
     Q_PROPERTY(bool simulationEnabled READ simulationEnabled WRITE setSimulationEnabled NOTIFY simulationEnabledChanged)
     QML_NAMED_ELEMENT(Ragdoll)
 public:
     explicit Ragdoll(QQuick3DNode *parent = nullptr);
     ~Ragdoll() override;
-
-    const JPH::Skeleton *skeleton() const;
 
     QQmlListProperty<RagdollPart> parts();
     const QList<RagdollPart *> &partsList() const { return m_parts; }
@@ -51,6 +53,12 @@ public:
 
     quint32 collisionGroupId() const;
     void setCollisionGroupId(quint32 collisionGroupId);
+
+    bool disableOverlappingPartCollisions() const;
+    void setDisableOverlappingPartCollisions(bool disableOverlappingPartCollisions);
+
+    float minPartSeparation() const;
+    void setMinPartSeparation(float minPartSeparation);
 
     bool simulationEnabled() const;
     void setSimulationEnabled(bool simulationEnabled);
@@ -73,7 +81,6 @@ public:
     Q_INVOKABLE void addLinearVelocity(const QVector3D &linearVelocity, bool lockBodies = true);
     Q_INVOKABLE void addImpulse(const QVector3D &impulse);
     Q_INVOKABLE void addImpulse(const QString &jointName, const QVector3D &impulse, const QVector3D &point);
-    Q_INVOKABLE int bodyCount() const;
     Q_INVOKABLE Body *body(const QString &jointName) const;
 
 signals:
@@ -82,6 +89,8 @@ signals:
     void motionQualityChanged(Body::MotionQuality motionQuality);
     void objectLayerChanged(int objectLayer);
     void collisionGroupIdChanged(quint32 collisionGroupId);
+    void disableOverlappingPartCollisionsChanged(bool disableOverlappingPartCollisions);
+    void minPartSeparationChanged(float minPartSeparation);
     void simulationEnabledChanged(bool simulationEnabled);
 
 protected:
@@ -90,6 +99,10 @@ protected:
     void sync() override;
 
 private:
+    friend class SkeletonMapper;
+
+    const JPH::Skeleton *skeleton() const;
+
     JPH::Ref<JPH::RagdollSettings> createJoltSettings() const;
     void handlePartChange();
     void connectPart(RagdollPart *part);
@@ -114,6 +127,7 @@ private:
     void applyPart(RagdollPart *part, Func &&func) const;
     template<typename Func>
     void applyParts(Func &&func) const;
+    void applyObjectLayer(RagdollPart *part, JPH::BodyID bodyId);
 
     JPH::Ref<JPH::Skeleton> m_skeleton;
     QList<RagdollPart *> m_parts;
@@ -121,6 +135,8 @@ private:
     Body::MotionQuality m_motionQuality = Body::MotionQuality::Discrete;
     int m_objectLayer = 0;
     quint32 m_collisionGroupId = 0;
+    bool m_disableOverlappingPartCollisions = false;
+    float m_minPartSeparation = 0.0f;
     bool m_simulationEnabled = true;
     bool m_skeletonDirty = true;
 
@@ -128,5 +144,7 @@ private:
     JPH::Ragdoll *m_joltRagdoll = nullptr;
     QHash<QString, int> m_nameToIndex;
 };
+
+QT_END_NAMESPACE
 
 #endif // RAGDOLL_P_H

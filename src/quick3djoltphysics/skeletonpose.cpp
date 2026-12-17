@@ -4,6 +4,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
+QT_BEGIN_NAMESPACE
+
 SkeletonPose::SkeletonPose(QObject *parent)
     : QObject(parent)
 {
@@ -73,7 +75,7 @@ void SkeletonPose::setJointTranslation(int jointIndex, const QVector3D &translat
     m_pose.GetJoint(jointIndex).mTranslation = PhysicsUtils::toJoltType(translation);
 }
 
-QQuaternion SkeletonPose::jointRotation(int jointIndex) const
+QQuaternion SkeletonPose::getJointRotation(int jointIndex) const
 {
     if (jointIndex < 0 || jointIndex >= static_cast<int>(m_pose.GetJointCount()))
         return {};
@@ -81,7 +83,7 @@ QQuaternion SkeletonPose::jointRotation(int jointIndex) const
     return PhysicsUtils::toQtType(m_pose.GetJoint(jointIndex).mRotation);
 }
 
-QVector3D SkeletonPose::jointTranslation(int jointIndex) const
+QVector3D SkeletonPose::getJointTranslation(int jointIndex) const
 {
     if (jointIndex < 0 || jointIndex >= static_cast<int>(m_pose.GetJointCount()))
         return {};
@@ -126,3 +128,5 @@ void SkeletonPose::getFromRagdoll(JPH::Ragdoll *ragdoll)
     m_pose.CalculateJointStates();
     emit rootOffsetChanged(rootOffset());
 }
+
+QT_END_NAMESPACE

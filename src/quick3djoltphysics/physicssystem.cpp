@@ -1,10 +1,13 @@
 #include "physicssystem_p.h"
 
 #include "abstractphysicsnode_p.h"
+#include "abstractphysicsconstraint_p.h"
 #include "charactervirtual_p.h"
 #include "debuggeometry_p.h"
 #include "joltdebugrenderer_p.h"
+#include "abstractphysicsmaterial.h"
 #include "physicsutils_p.h"
+#include "ragdoll_p.h"
 #include "softbody_p.h"
 
 #include <QtQuick/private/qquickframeanimation_p.h>
@@ -13,6 +16,7 @@
 #include <QtQuick3D/private/qquick3dprincipledmaterial_p.h>
 #include <QtQml/qqmllist.h>
 #include <QtQml/private/qqmlengine_p.h>
+#include <QtCore/qmath.h>
 
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
@@ -26,10 +30,13 @@
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/CollidePointResult.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Geometry/AABox.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
+
+QT_BEGIN_NAMESPACE
 
 class FrameAnimator : public QQuickFrameAnimation
 {
@@ -50,6 +57,7 @@ struct PhysicsSystemManager
 {
     QVector<PhysicsSystem *> physicsSystems;
     QVector<AbstractPhysicsNode *> orphanPhysicsNodes;
+    QVector<AbstractPhysicsConstraint *> orphanConstraints;
 };
 
 static PhysicsSystemManager physicsSystemManager = PhysicsSystemManager {};
@@ -93,6 +101,15 @@ PhysicsSystem::~PhysicsSystem()
 
     m_physicsNodes.clear();
 
+    for (auto *constraint : std::as_const(m_constraints)) {
+        constraint->cleanup();
+        constraint->m_removed = true;
+        constraint->m_joltObjectDirty = false;
+        constraint->m_jolt = nullptr;
+    }
+
+    m_constraints.clear();
+
     g_factoryRefCount--;
     if (g_factoryRefCount == 0) {
         JPH::UnregisterTypes();
@@ -133,6 +150,8 @@ void PhysicsSystem::componentComplete()
     initPhysics();
 
     matchOrphanPhysicsNodes();
+    matchOrphanConstraints();
+    initUninitializedConstraints();
 
     if (m_forceDebugDraw)
         updateDebugDraw();
@@ -140,7 +159,7 @@ void PhysicsSystem::componentComplete()
 
 PhysicsSystem *PhysicsSystem::getPhysicsSystem(QQuick3DNode *node)
 {
-    for (auto *physicsSystem : physicsSystemManager.physicsSystems) {
+    for (auto *physicsSystem : std::as_const(physicsSystemManager.physicsSystems)) {
         if (!physicsSystem->m_scene)
             continue;
 
@@ -152,6 +171,27 @@ PhysicsSystem *PhysicsSystem::getPhysicsSystem(QQuick3DNode *node)
         while (nodeCurr->parentNode()) {
             nodeCurr = nodeCurr->parentNode();
             if (nodeCurr == physicsSystem->m_scene)
+                return physicsSystem;
+        }
+    }
+
+    return nullptr;
+}
+
+PhysicsSystem *PhysicsSystem::getPhysicsSystem(AbstractPhysicsConstraint *constraint)
+{
+    for (auto *physicsSystem : std::as_const(physicsSystemManager.physicsSystems)) {
+        if (!physicsSystem->m_scene)
+            continue;
+
+        QObject *nodeCurr = constraint;
+
+        while (nodeCurr->parent()) {
+            nodeCurr = nodeCurr->parent();
+            if (nodeCurr == physicsSystem->m_scene)
+                return physicsSystem;
+            else if (auto view3d = qobject_cast<QQuick3DViewport *>(nodeCurr);
+                     view3d && view3d->scene() == physicsSystem->m_scene)
                 return physicsSystem;
         }
     }
@@ -182,6 +222,28 @@ void PhysicsSystem::deregisterPhysicsNode(AbstractPhysicsNode *physicsNode)
     for (auto *physicsSystem : std::as_const(physicsSystemManager.physicsSystems))
         physicsSystem->m_physicsNodes.removeAll(physicsNode);
     physicsSystemManager.orphanPhysicsNodes.removeAll(physicsNode);
+}
+
+void PhysicsSystem::registerConstraint(AbstractPhysicsConstraint *constraint)
+{
+    auto *physicsSystem = getPhysicsSystem(constraint);
+    if (physicsSystem) {
+        if (!physicsSystem->m_constraints.contains(constraint))
+            physicsSystem->m_constraints.push_back(constraint);
+    } else {
+        physicsSystemManager.orphanConstraints.push_back(constraint);
+    }
+}
+
+void PhysicsSystem::deregisterConstraint(AbstractPhysicsConstraint *constraint)
+{
+    constraint->m_removed = true;
+    constraint->m_joltObjectDirty = false;
+    constraint->m_jolt = nullptr;
+
+    for (auto *physicsSystem : std::as_const(physicsSystemManager.physicsSystems))
+        physicsSystem->m_constraints.removeAll(constraint);
+    physicsSystemManager.orphanConstraints.removeAll(constraint);
 }
 
 void PhysicsSystem::addToCharacterVsCharacterCollision(CharacterVirtual *character)
@@ -582,7 +644,7 @@ void PhysicsSystem::setScene(QQuick3DNode *scene)
         m_physicsNodes.clear();
 
         bool sceneOK = true;
-        for (auto *physicsSystem : physicsSystemManager.physicsSystems) {
+        for (auto *physicsSystem : std::as_const(physicsSystemManager.physicsSystems)) {
             if (physicsSystem != this && physicsSystem->scene() == scene) {
                 sceneOK = false;
                 qWarning() << "Warning: scene already associated with physics world";
@@ -707,7 +769,12 @@ static SoftBody *softBodyFromJoltBody(const JPH::Body &joltBody)
     return qobject_cast<SoftBody *>(physicsNodeFromJoltBody(joltBody));
 }
 
-static RayCastResult castRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &origin, const QVector3D &direction, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter)
+AbstractPhysicsMaterial *PhysicsSystem::materialFromJoltBody(const JPH::Body &joltBody, const JPH::SubShapeID &subShapeID)
+{
+    return AbstractPhysicsMaterial::fromJolt(joltBody.GetShape()->GetMaterial(subShapeID));
+}
+
+RayCastResult PhysicsSystem::castRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &origin, const QVector3D &direction, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, bool collideWithBackFaces)
 {
     JPH::RRayCast ray {
         PhysicsUtils::toJoltType(origin),
@@ -715,16 +782,22 @@ static RayCastResult castRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &o
     };
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
 
-    JPH::RayCastResult hit;
-    bool hadHit = jolt->GetNarrowPhaseQuery().CastRay(ray, hit, broadPhaseLayerFilter, objectLayerFilter, bf);
+    JPH::RayCastSettings settings;
+    if (collideWithBackFaces)
+        settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
+    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> collector;
+    jolt->GetNarrowPhaseQuery().CastRay(ray, settings, collector, broadPhaseLayerFilter, objectLayerFilter, bf);
+    const bool hadHit = collector.HadHit();
+    const auto &hit = collector.mHit;
 
     AbstractPhysicsBody *body = nullptr;
     SoftBody *softBody = nullptr;
+    AbstractPhysicsMaterial *material = nullptr;
     bool resolved = false;
     JPH::Vec3 position = ray.GetPointOnRay(hit.mFraction);
     JPH::Vec3 normal;
@@ -735,6 +808,7 @@ static RayCastResult castRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &o
             const auto &joltBody = lock.GetBody();
             body = physicsBodyFromJoltBody(joltBody);
             softBody = softBodyFromJoltBody(joltBody);
+            material = materialFromJoltBody(joltBody, hit.mSubShapeID2);
             normal = joltBody.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, position);
             resolved = true;
         }
@@ -745,10 +819,12 @@ static RayCastResult castRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &o
         softBody,
         resolved ? PhysicsUtils::toQtType(position) : QVector3D(),
         resolved ? PhysicsUtils::toQtType(normal) : QVector3D(),
-        hit.mFraction);
+        hit.mFraction,
+        hadHit ? hit.mSubShapeID2.GetValue() : ~quint32(0),
+        material);
 }
 
-static QVector<RayCastResult> collectRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &origin, const QVector3D &direction, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits)
+QVector<RayCastResult> PhysicsSystem::collectRay_helper(JPH::PhysicsSystem *jolt, const QVector3D &origin, const QVector3D &direction, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, bool collideWithBackFaces)
 {
     JPH::RRayCast ray {
         PhysicsUtils::toJoltType(origin),
@@ -756,12 +832,14 @@ static QVector<RayCastResult> collectRay_helper(JPH::PhysicsSystem *jolt, const 
     };
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
 
     JPH::RayCastSettings settings;
+    if (collideWithBackFaces)
+        settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
     JPH::Array<JPH::RayCastResult> hits;
 
     if (maxHits == 0) {
@@ -796,17 +874,19 @@ static QVector<RayCastResult> collectRay_helper(JPH::PhysicsSystem *jolt, const 
                 softBodyFromJoltBody(joltBody),
                 PhysicsUtils::toQtType(position),
                 PhysicsUtils::toQtType(normal),
-                hit.mFraction));
+                hit.mFraction,
+                hit.mSubShapeID2.GetValue(),
+                materialFromJoltBody(joltBody, hit.mSubShapeID2)));
         }
     }
 
     return results;
 }
 
-static QVector<CollidePointResult> collidePoint_helper(JPH::PhysicsSystem *jolt, const QVector3D &point, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter)
+QVector<CollidePointResult> PhysicsSystem::collidePoint_helper(JPH::PhysicsSystem *jolt, const QVector3D &point, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter)
 {
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -821,21 +901,25 @@ static QVector<CollidePointResult> collidePoint_helper(JPH::PhysicsSystem *jolt,
             continue;
 
         const auto &joltBody = lock.GetBody();
-        hits.push_back(CollidePointResult(physicsBodyFromJoltBody(joltBody), softBodyFromJoltBody(joltBody)));
+        hits.push_back(CollidePointResult(physicsBodyFromJoltBody(joltBody),
+                                          softBodyFromJoltBody(joltBody),
+                                          hit.mSubShapeID2.GetValue(),
+                                          materialFromJoltBody(joltBody, hit.mSubShapeID2)));
     }
 
     return hits;
 }
 
-static QVector<CollideShapeResult> collideShape_helper(JPH::PhysicsSystem *jolt, const JPH::Ref<JPH::Shape> &shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits)
+QVector<CollideShapeResult> PhysicsSystem::collideShape_helper(JPH::PhysicsSystem *jolt, const JPH::Ref<JPH::Shape> &shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, float maxSeparationDistance)
 {
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
 
     JPH::CollideShapeSettings settings;
+    settings.mMaxSeparationDistance = maxSeparationDistance;
     JPH::Array<JPH::CollideShapeResult> hits;
 
     if (maxHits == 0) {
@@ -894,14 +978,17 @@ static QVector<CollideShapeResult> collideShape_helper(JPH::PhysicsSystem *jolt,
                                                  hit.mPenetrationDepth,
                                                  PhysicsUtils::toQtType(surfaceNormal),
                                                  physicsBodyFromJoltBody(joltBody),
-                                                 softBodyFromJoltBody(joltBody)));
+                                                 softBodyFromJoltBody(joltBody),
+                                                 hit.mSubShapeID1.GetValue(),
+                                                 hit.mSubShapeID2.GetValue(),
+                                                 materialFromJoltBody(joltBody, hit.mSubShapeID2)));
         }
     }
 
     return results;
 }
 
-static QVector<ShapeCastResult> castShape_helper(JPH::PhysicsSystem *jolt, const JPH::Ref<JPH::Shape> &shape, const QMatrix4x4 &transform, const QVector3D &direction, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits)
+QVector<ShapeCastResult> PhysicsSystem::castShape_helper(JPH::PhysicsSystem *jolt, const JPH::Ref<JPH::Shape> &shape, const QMatrix4x4 &transform, const QVector3D &direction, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits)
 {
     JPH::RShapeCast shapeCast = JPH::RShapeCast::sFromWorldTransform(shape,
                                                                      JPH::Vec3::sReplicate(1.0f),
@@ -909,7 +996,7 @@ static QVector<ShapeCastResult> castShape_helper(JPH::PhysicsSystem *jolt, const
                                                                      PhysicsUtils::toJoltType(direction));
 
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -971,78 +1058,115 @@ static QVector<ShapeCastResult> castShape_helper(JPH::PhysicsSystem *jolt, const
                                               softBodyFromJoltBody(joltBody),
                                               PhysicsUtils::toQtType(position),
                                               hit.mFraction,
-                                              hit.mIsBackFaceHit));
+                                              hit.mIsBackFaceHit,
+                                              hit.mSubShapeID1.GetValue(),
+                                              hit.mSubShapeID2.GetValue(),
+                                              materialFromJoltBody(joltBody, hit.mSubShapeID2)));
         }
     }
 
     return results;
 }
 
-RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, const QVector<AbstractPhysicsBody *> &bodyFilter) const
+RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, const QVector<AbstractPhysicsBody *> &bodyFilter, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castRay ignored, physics is not initialized";
+        return {};
+    }
     return castRay_helper(m_jolt,
                           origin,
                           direction,
                           {},
                           {},
-                          bodyFilter);
+                          bodyFilter,
+                          collideWithBackFaces);
 }
 
-RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
+RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castRay ignored, physics is not initialized";
+        return {};
+    }
     return castRay_helper(m_jolt,
                           origin,
                           direction,
                           m_jolt->GetDefaultBroadPhaseLayerFilter(objectLayerFilter),
                           m_jolt->GetDefaultLayerFilter(objectLayerFilter),
-                          bodyFilter);
+                          bodyFilter,
+                          collideWithBackFaces);
 }
 
-RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
+RayCastResult PhysicsSystem::castRay(const QVector3D &origin, const QVector3D &direction, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castRay ignored, physics is not initialized";
+        return {};
+    }
     return castRay_helper(m_jolt,
                           origin,
                           direction,
                           JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(broadPhaseLayerFilter)),
                           JPH::SpecifiedObjectLayerFilter(JPH::ObjectLayer(objectLayerFilter)),
-                          bodyFilter);
+                          bodyFilter,
+                          collideWithBackFaces);
 }
 
-QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collectRay ignored, physics is not initialized";
+        return {};
+    }
     return collectRay_helper(m_jolt,
                              origin,
                              direction,
                              {},
                              {},
                              bodyFilter,
-                             maxHits);
+                             maxHits,
+                             collideWithBackFaces);
 }
 
-QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collectRay ignored, physics is not initialized";
+        return {};
+    }
     return collectRay_helper(m_jolt,
                              origin,
                              direction,
                              m_jolt->GetDefaultBroadPhaseLayerFilter(objectLayerFilter),
                              m_jolt->GetDefaultLayerFilter(objectLayerFilter),
                              bodyFilter,
-                             maxHits);
+                             maxHits,
+                             collideWithBackFaces);
 }
 
-QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<RayCastResult> PhysicsSystem::collectRay(const QVector3D &origin, const QVector3D &direction, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, bool collideWithBackFaces) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collectRay ignored, physics is not initialized";
+        return {};
+    }
     return collectRay_helper(m_jolt,
                              origin,
                              direction,
                              JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(broadPhaseLayerFilter)),
                              JPH::SpecifiedObjectLayerFilter(JPH::ObjectLayer(objectLayerFilter)),
                              bodyFilter,
-                             maxHits);
+                             maxHits,
+                             collideWithBackFaces);
 }
 
 QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collidePoint ignored, physics is not initialized";
+        return {};
+    }
     return collidePoint_helper(m_jolt,
                                point,
                                {},
@@ -1052,6 +1176,10 @@ QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, 
 
 QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collidePoint ignored, physics is not initialized";
+        return {};
+    }
     return collidePoint_helper(m_jolt,
                                point,
                                m_jolt->GetDefaultBroadPhaseLayerFilter(objectLayerFilter),
@@ -1061,6 +1189,10 @@ QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, 
 
 QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collidePoint ignored, physics is not initialized";
+        return {};
+    }
     return collidePoint_helper(m_jolt,
                                point,
                                JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(broadPhaseLayerFilter)),
@@ -1068,8 +1200,12 @@ QVector<CollidePointResult> PhysicsSystem::collidePoint(const QVector3D &point, 
                                bodyFilter);
 }
 
-QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, float maxSeparationDistance) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collideShape ignored, physics is not initialized";
+        return {};
+    }
     return collideShape_helper(m_jolt,
                                shape->getJoltShape(),
                                transform,
@@ -1077,11 +1213,16 @@ QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, co
                                {},
                                {},
                                bodyFilter,
-                               maxHits);
+                               maxHits,
+                               maxSeparationDistance);
 }
 
-QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, float maxSeparationDistance) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collideShape ignored, physics is not initialized";
+        return {};
+    }
     return collideShape_helper(m_jolt,
                                shape->getJoltShape(),
                                transform,
@@ -1089,11 +1230,16 @@ QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, co
                                m_jolt->GetDefaultBroadPhaseLayerFilter(objectLayerFilter),
                                m_jolt->GetDefaultLayerFilter(objectLayerFilter),
                                bodyFilter,
-                               maxHits);
+                               maxHits,
+                               maxSeparationDistance);
 }
 
-QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
+QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &baseOffset, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits, float maxSeparationDistance) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: collideShape ignored, physics is not initialized";
+        return {};
+    }
     return collideShape_helper(m_jolt,
                                shape->getJoltShape(),
                                transform,
@@ -1101,11 +1247,16 @@ QVector<CollideShapeResult> PhysicsSystem::collideShape(AbstractShape *shape, co
                                JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(broadPhaseLayerFilter)),
                                JPH::SpecifiedObjectLayerFilter(JPH::ObjectLayer(objectLayerFilter)),
                                bodyFilter,
-                               maxHits);
+                               maxHits,
+                               maxSeparationDistance);
 }
 
 QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &direction, const QVector3D &baseOffset, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castShape ignored, physics is not initialized";
+        return {};
+    }
     return castShape_helper(m_jolt,
                             shape->getJoltShape(),
                             transform,
@@ -1119,6 +1270,10 @@ QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QM
 
 QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &direction, const QVector3D &baseOffset, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castShape ignored, physics is not initialized";
+        return {};
+    }
     return castShape_helper(m_jolt,
                             shape->getJoltShape(),
                             transform,
@@ -1132,6 +1287,10 @@ QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QM
 
 QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QMatrix4x4 &transform, const QVector3D &direction, const QVector3D &baseOffset, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter, int maxHits) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: castShape ignored, physics is not initialized";
+        return {};
+    }
     return castShape_helper(m_jolt,
                             shape->getJoltShape(),
                             transform,
@@ -1143,10 +1302,10 @@ QVector<ShapeCastResult> PhysicsSystem::castShape(AbstractShape *shape, const QM
                             maxHits);
 }
 
-static QVector<TriangleResult> getTriangles_helper(JPH::PhysicsSystem *jolt, const QVector3D &position, const QVector3D &scale, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter)
+QVector<TriangleResult> PhysicsSystem::getTriangles_helper(JPH::PhysicsSystem *jolt, const QVector3D &position, const QVector3D &scale, const QVector3D &baseOffset, const JPH::BroadPhaseLayerFilter &broadPhaseLayerFilter, const JPH::ObjectLayerFilter &objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter)
 {
     JPH::IgnoreMultipleBodiesFilter bf;
-    for (const auto &body : std::as_const(bodyFilter)) {
+    for (const auto &body : bodyFilter) {
         if (body != nullptr)
             bf.IgnoreBody(JPH::BodyID(body->bodyID()));
     }
@@ -1176,7 +1335,8 @@ static QVector<TriangleResult> getTriangles_helper(JPH::PhysicsSystem *jolt, con
 
         ts.GetTrianglesStart(ctx, box, PhysicsUtils::toJoltType(baseOffset));
         while (true) {
-            int count = ts.GetTrianglesNext(ctx, maxTriangles, vertices, nullptr);
+            const JPH::PhysicsMaterial *materials[maxTriangles];
+            int count = ts.GetTrianglesNext(ctx, maxTriangles, vertices, materials);
             if (count == 0)
                 break;
 
@@ -1189,7 +1349,8 @@ static QVector<TriangleResult> getTriangles_helper(JPH::PhysicsSystem *jolt, con
                     baseOffset + QVector3D(v1.x, v1.y, v1.z),
                     baseOffset + QVector3D(v2.x, v2.y, v2.z),
                     qtBody,
-                    qtSoftBody));
+                    qtSoftBody,
+                    AbstractPhysicsMaterial::fromJolt(materials[i])));
             }
         }
     }
@@ -1199,6 +1360,10 @@ static QVector<TriangleResult> getTriangles_helper(JPH::PhysicsSystem *jolt, con
 
 QVector<TriangleResult> PhysicsSystem::getTriangles(const QVector3D &position, const QVector3D &scale, const QVector3D &baseOffset, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: getTriangles ignored, physics is not initialized";
+        return {};
+    }
     return getTriangles_helper(m_jolt,
                                position,
                                scale,
@@ -1210,6 +1375,10 @@ QVector<TriangleResult> PhysicsSystem::getTriangles(const QVector3D &position, c
 
 QVector<TriangleResult> PhysicsSystem::getTriangles(const QVector3D &position, const QVector3D &scale, const QVector3D &baseOffset, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: getTriangles ignored, physics is not initialized";
+        return {};
+    }
     return getTriangles_helper(m_jolt,
                                position,
                                scale,
@@ -1221,6 +1390,10 @@ QVector<TriangleResult> PhysicsSystem::getTriangles(const QVector3D &position, c
 
 QVector<TriangleResult> PhysicsSystem::getTriangles(const QVector3D &position, const QVector3D &scale, const QVector3D &baseOffset, quint32 broadPhaseLayerFilter, quint32 objectLayerFilter, const QVector<AbstractPhysicsBody *> &bodyFilter) const
 {
+    if (!m_jolt) {
+        qWarning() << "PhysicsSystem: getTriangles ignored, physics is not initialized";
+        return {};
+    }
     return getTriangles_helper(m_jolt,
                                position,
                                scale,
@@ -1300,6 +1473,39 @@ void PhysicsSystem::matchOrphanPhysicsNodes()
     }
 }
 
+void PhysicsSystem::matchOrphanConstraints()
+{
+    if (physicsSystemManager.orphanConstraints.isEmpty())
+        return;
+
+    qsizetype numConstraints = physicsSystemManager.orphanConstraints.length();
+    qsizetype idx = 0;
+
+    while (idx < numConstraints) {
+        auto constraint = physicsSystemManager.orphanConstraints[idx];
+        auto physicsSystem = getPhysicsSystem(constraint);
+        if (physicsSystem == this) {
+            physicsSystem->m_constraints.push_back(constraint);
+            physicsSystemManager.orphanConstraints.swapItemsAt(idx, numConstraints - 1);
+            physicsSystemManager.orphanConstraints.pop_back();
+            numConstraints--;
+        } else {
+            idx++;
+        }
+    }
+}
+
+void PhysicsSystem::initUninitializedConstraints()
+{
+    if (!m_jolt)
+        return;
+
+    for (auto *constraint : std::as_const(m_constraints)) {
+        if (constraint->m_jolt == nullptr)
+            constraint->init(m_jolt);
+    }
+}
+
 void PhysicsSystem::findPhysicsNodes()
 {
     if (m_scene == nullptr)
@@ -1316,6 +1522,35 @@ void PhysicsSystem::findPhysicsNodes()
         }
         children.append(child->childItems());
     }
+}
+
+void PhysicsSystem::simulateStep(float step)
+{
+    emitContactCallbacks();
+
+    emit beforeStep(step);
+
+    for (auto physicsNode : std::as_const(m_physicsNodes))
+        physicsNode->rebuildJoltObjectIfDirty();
+
+    for (auto constraint : std::as_const(m_constraints))
+        constraint->rebuildJoltObjectIfDirty();
+
+    QHash<QQuick3DNode *, QMatrix4x4> transformCache;
+
+    for (auto physicsNode : std::as_const(m_physicsNodes))
+        physicsNode->preSync(step, transformCache);
+
+    const int collisionSteps = qMax(m_collisionSteps, qCeil(step * 60.0f - 0.1f));
+    m_jolt->Update(step, collisionSteps, m_tempAllocator, m_jobSystem);
+
+    for (auto physicsNode : std::as_const(m_physicsNodes))
+        physicsNode->sync();
+
+    for (auto constraint : std::as_const(m_constraints))
+        constraint->sync();
+
+    emit frameDone(step);
 }
 
 void PhysicsSystem::simulateFrame()
@@ -1345,47 +1580,85 @@ void PhysicsSystem::simulateFrame()
         step = maxTimestepSecs;
 
     matchOrphanPhysicsNodes();
-    emitContactCallbacks();
+    matchOrphanConstraints();
+    initUninitializedConstraints();
 
     if (m_settingsDirty) {
         m_settingsDirty = false;
         m_jolt->SetPhysicsSettings(m_settings ? m_settings->getJoltPhysicsSettings() : JPH::PhysicsSettings());
     }
 
-    emit beforeFrameDone(step);
-
-    for (auto physicsNode : std::as_const(m_physicsNodes))
-        physicsNode->rebuildJoltObjectIfDirty();
-
-    QHash<QQuick3DNode *, QMatrix4x4> transformCache;
-
-    for (auto physicsNode : std::as_const(m_physicsNodes))
-        physicsNode->preSync(step, transformCache);
-
-    m_jolt->Update(step, m_collisionSteps, m_tempAllocator, m_jobSystem);
-
-    for (auto physicsNode : std::as_const(m_physicsNodes))
-        physicsNode->sync();
+    simulateStep(step);
 
     updateDebugDraw();
-
-    emit frameDone(step);
 }
 
 void PhysicsSystem::frameFinishedDesignStudio()
 {
     matchOrphanPhysicsNodes();
+    matchOrphanConstraints();
+    initUninitializedConstraints();
     emitContactCallbacks();
 
     for (auto physicsNode : std::as_const(m_physicsNodes))
         physicsNode->rebuildJoltObjectIfDirty();
 
+    for (auto constraint : std::as_const(m_constraints))
+        constraint->rebuildJoltObjectIfDirty();
+
     updateDebugDraw();
 }
 
+class EnabledDebugDrawFilter final : public JPH::BodyDrawFilter
+{
+public:
+    explicit EnabledDebugDrawFilter(const QList<AbstractPhysicsNode *> &physicsNodes)
+    {
+        for (auto *physicsNode : physicsNodes) {
+            if (physicsNode->enableDebugDraw())
+                m_hasEnabledBodies = true;
+
+            auto *ragdoll = qobject_cast<Ragdoll *>(physicsNode);
+            if (!ragdoll)
+                continue;
+
+            for (auto *part : ragdoll->partsList()) {
+                auto *body = part->body();
+                if (!body)
+                    continue;
+
+                if (ragdoll->enableDebugDraw())
+                    m_ragdollBodyIDs.insert(body->bodyID());
+                else if (body->enableDebugDraw())
+                    m_hasEnabledBodies = true;
+            }
+        }
+    }
+
+    bool ShouldDraw(const JPH::Body &inBody) const override
+    {
+        if (m_ragdollBodyIDs.contains(inBody.GetID().GetIndexAndSequenceNumber()))
+            return true;
+
+        auto *physicsNode = physicsNodeFromJoltBody(inBody);
+        return physicsNode && physicsNode->enableDebugDraw();
+    }
+
+    bool m_hasEnabledBodies = false;
+
+private:
+    QSet<quint32> m_ragdollBodyIDs;
+};
+
 void PhysicsSystem::updateDebugDraw()
 {
-    if (!m_forceDebugDraw || !m_jolt) {
+    if (!m_jolt) {
+        disableDebugDraw();
+        return;
+    }
+
+    EnabledDebugDrawFilter drawFilter(m_physicsNodes);
+    if (!m_forceDebugDraw && !drawFilter.m_hasEnabledBodies) {
         disableDebugDraw();
         return;
     }
@@ -1404,7 +1677,7 @@ void PhysicsSystem::updateDebugDraw()
     drawSettings.mDrawShape = true;
     drawSettings.mDrawShapeWireframe = true;
 
-    m_jolt->DrawBodies(drawSettings, m_debugRenderer.get());
+    m_jolt->DrawBodies(drawSettings, m_debugRenderer.get(), m_forceDebugDraw ? nullptr : &drawFilter);
 
     m_debugGeometry->updateVertices(m_debugRenderer->vertices());
 }
@@ -1487,5 +1760,7 @@ void PhysicsSystem::emitContactCallbacks()
     m_contactListener->m_enteredBodyContacts.clear();
     m_contactListener->m_exitedBodyContacts.clear();
 }
+
+QT_END_NAMESPACE
 
 #include "physicssystem.moc"

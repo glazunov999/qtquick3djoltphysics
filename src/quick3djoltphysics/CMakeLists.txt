@@ -17,8 +17,11 @@ qt_internal_add_qml_module(Quick3DJoltPhysics
         abstracttwobodyphysicsconstraint_p.h abstracttwobodyphysicsconstraint.cpp
         abstractphysicsnode_p.h abstractphysicsnode.cpp
         abstractshape_p.h abstractshape.cpp
+        abstractphysicsmaterial.h abstractphysicsmaterial.cpp
+        physicsmaterialsimple_p.h physicsmaterialsimple.cpp
         abstractcompoundshape_p.h abstractcompoundshape.cpp
         abstractsoftbodycontactlistener.h abstractsoftbodycontactlistener.cpp
+        abstracttiremaximpulsecallback.h abstracttiremaximpulsecallback.cpp
         body_p.h body.cpp
         boxshape_p.h boxshape.cpp
         capsuleshape_p.h capsuleshape.cpp
@@ -59,6 +62,7 @@ qt_internal_add_qml_module(Quick3DJoltPhysics
         skeletonmapper_p.h skeletonmapper.cpp
         quick3dskeletonutils_p.h quick3dskeletonutils.cpp
         rackandpinionconstraint_p.h rackandpinionconstraint.cpp
+        sixdofconstraint_p.h sixdofconstraint.cpp
         sliderconstraint_p.h sliderconstraint.cpp
         softbody_p.h softbody.cpp
         softbodymeshgeometry.h softbodymeshgeometry.cpp
@@ -73,6 +77,12 @@ qt_internal_add_qml_module(Quick3DJoltPhysics
         staticcompoundshape_p.h staticcompoundshape.cpp
         mutablecompoundshape_p.h mutablecompoundshape.cpp
         swingtwistconstraint_p.h swingtwistconstraint.cpp
+        vehicleconstraint_p.h vehicleconstraint.cpp
+        vehiclecontroller_p.h vehiclecontroller.cpp
+        linearcurve_p.h linearcurve.cpp
+        wheel_p.h wheel.cpp
+        wheelsettings_p.h wheelsettings.cpp
+        wheeledvehiclecontrollersettings_p.h wheeledvehiclecontrollersettings.cpp
         taperedcapsuleshape_p.h taperedcapsuleshape.cpp
         taperedcylindershape_p.h taperedcylindershape.cpp
         triangleresult_p.h triangleresult.cpp

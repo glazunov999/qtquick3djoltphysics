@@ -25,5 +25,21 @@ Section {
 
                 ExpandingSpacer {}
             }
+
+            PropertyLabel {
+                text: qsTr("Material")
+                tooltip: qsTr("The physics material of the shape.")
+            }
+
+            SecondColumnLayout {
+                ItemFilterComboBox {
+                    typeFilter: "QtQuick3D.JoltPhysics.PhysicsMaterial"
+                    backendValue: backendValues.material
+                    implicitWidth: StudioTheme.Values.singleControlColumnWidth
+                                    + StudioTheme.Values.actionIndicatorWidth
+                }
+
+                ExpandingSpacer {}
+            }
         }
 }

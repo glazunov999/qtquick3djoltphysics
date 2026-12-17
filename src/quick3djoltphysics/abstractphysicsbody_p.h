@@ -10,6 +10,8 @@
 
 #include <QtQuick3DUtils/private/qssgutils_p.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT AbstractPhysicsBody : public AbstractPhysicsNode
 {
     Q_OBJECT
@@ -41,5 +43,7 @@ protected:
 private:
     QMetaObject::Connection m_shapeSignalConnection;
 };
+
+QT_END_NAMESPACE
 
 #endif // ABSTRACTPHYSICSBODY_P_H

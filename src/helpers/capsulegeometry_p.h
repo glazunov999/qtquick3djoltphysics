@@ -3,6 +3,8 @@
 
 #include <QQuick3DGeometry>
 
+QT_BEGIN_NAMESPACE
+
 class CapsuleGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
@@ -62,5 +64,7 @@ private:
     float m_diameter = 100.f;
     UvProfile m_uvProfile = UvProfile::Fixed;
 };
+
+QT_END_NAMESPACE
 
 #endif // CAPSULEGEOMETRY_P_H

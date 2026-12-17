@@ -7,6 +7,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 
+QT_BEGIN_NAMESPACE
+
 class Q_QUICK3DJOLTPHYSICS_EXPORT PhysicsSettings : public QObject
 {
     Q_OBJECT
@@ -153,5 +155,7 @@ private:
 
     JPH::PhysicsSettings m_physicsSettings;
 };
+
+QT_END_NAMESPACE
 
 #endif // PHYSICSSETTINGS_P_H
